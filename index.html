@@ -224,12 +224,12 @@ const LEVELS = [null,
 ];
 const ADVISOR_WAGE = 180;
 const STAFF = {
-  admin:  { n: 'Kontormedarbeider', icon: '🗂️', hire: 800,  wage: 160, d: 'Fakturerer alt riktig: +8 % på alle jobber' },
+  admin:  { n: 'Kontormedarbeider', icon: '🗂️', hire: 800,  wage: 160, d: 'Fakturerer alt riktig: +8 % på alle jobber, −15 % administrasjonskostnader' },
   regn:   { n: 'Regnskapsfører',    icon: '🧾', hire: 1500, wage: 260, d: 'Skatteplanlegging: skatt 22 % → 15 %' },
   marked: { n: 'Markedsfører',      icon: '📣', hire: 1500, wage: 240, d: '25 % flere kunder, radioreklame virker dobbelt' },
-  verksm: { n: 'Verksmester',       icon: '🦺', hire: 2500, wage: 420, d: '+15 % fart for alle, halvparten så lang sykdom' },
+  verksm: { n: 'Verksmester',       icon: '🦺', hire: 2500, wage: 420, d: '+15 % fart for alle, halvparten så lang sykdom, halve garantikostnader' },
   selger: { n: 'Bruktbilselger',    icon: '🤝', hire: 2000, wage: 300, d: 'Selger bruktbiler (krever bruktbilhall)' },
-  leder:  { n: 'Daglig leder',      icon: '👔', hire: 5000, wage: 650, d: 'Halvt omdømmetap og færre dårlige hendelser' },
+  leder:  { n: 'Daglig leder',      icon: '👔', hire: 5000, wage: 650, d: 'Halvt omdømmetap, færre dårlige hendelser, −15 % administrasjonskostnader' },
 };
 const ANGRY = ['«Jeg har ventet i en evighet!»', '«Dette skal jeg skrive om på Facebook.»', '«Jeg drar til konkurrenten.»', '«Hallo? Er det noen her?»', '«Kaffen var ikke engang god.»'];
 
@@ -308,13 +308,62 @@ function rents() {
   const r = [];
   if (S.hard && !S.up.ownHQ) r.push(['storverksted', 500]);
   S.locs.slice(1).forEach((L, i) => { if (!S.up.owned[L.name]) r.push([L.name, LOCS[i + 1].rent || 0]); });
-  return r;
+  return r.map(([n, a]) => [n, Math.round(a * inflation())]);
 }
 function fixedCosts() { const w = wagesMech() + wagesStaff(); return w + Math.round(w * AGA) + rents().reduce((s, r) => s + r[1], 0); }
 function fixedIncome() {
   const u = S.up;
   return u.hotel * 120 + (u.firma ? 600 : 0) + u.lade * 180 + (u.proff ? 400 : 0)
     + (u.sol ? 300 : 0) + u.abo * 250 + u.leie * 500 + (u.museum ? 1000 : 0);
+}
+// Prisstigning: faste kostnader øker 1 % per dag (maks +60 %)
+const inflation = () => Math.min(1.6, 1 + 0.01 * (S.day - 1));
+// Overhead vokser med størrelsen: små verksted merker lite, store kjeder betaler mye
+function overheadRate(rev) {
+  let r = 0.35 * rev / (rev + 500000);
+  if (S.staff.admin) r *= 0.85;
+  if (S.staff.leder) r *= 0.85;
+  if (S.up.lean) r *= Math.max(0.6, 1 - 0.04 * S.up.lean);
+  return r;
+}
+const pct = (x, d = 1) => (x * 100).toFixed(d).replace('.', ',');
+function realCostItems(rev, wages) {
+  const inf = inflation(), bays = allBays().length, lok = S.locs.length, out = [];
+  const people = allBays().filter(b => b.mech).length + Object.values(S.staff).filter(Boolean).length + S.locs.filter(L => L.advisor).length;
+  // Lønnsrelatert
+  if (wages) {
+    out.push(['Feriepenger (12 %)', wages * 0.12]);
+    out.push(['Pensjon OTP (2 %)', wages * 0.02]);
+  }
+  // Prosent av omsetning
+  if (rev > 0) {
+    out.push(['Kortgebyrer og betaling (1,5 %)', rev * 0.015]);
+    out.push([`Garanti og reklamasjoner (${S.staff.verksm ? 1 : 2} %)`, rev * (S.staff.verksm ? 0.01 : 0.02)]);
+    if (S.hard) {
+      out.push(['Kjedeavgift og merkevarekrav (3 %)', rev * 0.03]);
+      out.push(['Resultatbonus ansatte (8 %)', rev * 0.08]);
+    }
+    const oh = overheadRate(rev);
+    if (oh * rev >= 1) out.push([`Administrasjon, IT og ledelse (${pct(oh)} %)`, rev * oh]);
+  }
+  // Faste driftskostnader (stiger med prisstigning)
+  const sp = S.spot || 1;
+  out.push([`Strøm og oppvarming (${sp.toFixed(2).replace('.', ',')} kr/kWh)`, bays * 20 * sp * inf * (S.up.sol ? 0.5 : 1)]);
+  out.push(['Forsikring', (40 * lok + 10 * bays) * inf]);
+  if (people) out.push(['IT-systemer og lisenser', people * 10 * inf]);
+  out.push(['Vedlikehold av løftebukker', bays * 10 * inf]);
+  if (S.today.served) out.push(['Avfall og miljøgebyr', S.today.served * 12]);
+  return out;
+}
+const realCostEst = () => {
+  const w = wagesMech() + wagesStaff();
+  return realCostItems(sum(S.led.inc) + fixedIncome(), w).reduce((s, x) => s + Math.round(x[1]), 0);
+};
+function bookRealCosts(wages) {
+  for (const [n, a] of realCostItems(sum(S.led.inc), wages)) expense(n, a);
+  // Ny strømpris for i morgen
+  S.spot = Math.round((0.4 + Math.random() * 2.2) * 100) / 100;
+  if (S.spot > 2) log(`⚡ Strømprisen stiger til ${S.spot.toFixed(2).replace('.', ',')} kr/kWh i morgen.`);
 }
 function bookDayEnd() {
   const wm = wagesMech(), ws = wagesStaff();
@@ -335,6 +384,7 @@ function bookDayEnd() {
     if (Math.random() < 0.35) { const p = rnd(2500, 7000); income('Premiepenger racing', p); up(0.1); toast(`🏁 Racerteamet vant kveldens løp! Premie: ${kr(p)}.`, 'good'); }
     else { expense('Racing-drift', 900); log('🏎️ Racerteamet kom ikke på pallen i kveld.'); }
   }
+  bookRealCosts(wm + ws);
   if (S.debt > 0) {
     expense('Renter på lån (1,5 %)', S.debt * LOAN_RATE);
     const inst = installment();
@@ -408,7 +458,8 @@ function openAccounts() {
   showModal(`<h3>📊 Regnskap</h3>
     <h4>Dag ${S.day} så langt</h4>
     ${ledgerHtml(S.led, true)}
-    <p class="note">Ved dagens slutt bokføres faste kostnader på ca. ${kr(fixedCosts())} (lønn, arbeidsgiveravgift, husleie) og faste inntekter på ca. ${kr(fixedIncome())}.</p>
+    <p class="note">Ved dagens slutt bokføres faste kostnader på ca. ${kr(fixedCosts())} (lønn, arbeidsgiveravgift, husleie) og faste inntekter på ca. ${kr(fixedIncome())}.
+    I tillegg kommer driftskostnader på ca. ${kr(realCostEst())} så langt i dag: feriepenger, pensjon, strøm, forsikring, IT, garanti, kortgebyrer${S.hard ? ', kjedeavgift, bonus' : ''} og administrasjon (${pct(overheadRate(sum(S.led.inc) + fixedIncome()))} % av omsetningen – øker jo større du blir). Prisstigning: +${Math.round((inflation() - 1) * 100)} % på faste kostnader.</p>
     <h4>Historikk – resultat etter skatt</h4>
     ${h.length ? `<div class="bars">${h.map(x => `<div class="bc" title="Dag ${x.day}: ${kr(x.net)}"><i class="${x.net >= 0 ? 'p' : 'n'}" style="height:${Math.abs(x.net) / max * 100}%"></i></div>`).join('')}</div>
     <div class="barlbl">${h.map(x => `<span>${x.day}</span>`).join('')}</div>
@@ -865,7 +916,7 @@ function shopItems() {
     { cat: 6, key: 'museum', n: '🏛️ Veteranbilmuseum', d: '+1 000 kr/dag i billettinntekter', cost: 60000, ok: !u.museum, own: u.museum, ...req(S.locs.length >= 2 || u.museum, 'Krever to lokasjoner') },
 
     // ♾️ Uendelig forbedring
-    { cat: 7, key: 'lean', n: '⚙️ Lean-effektivisering', d: `+4 % fart for alle (${lvl('lean')})`, cost: Math.round(4000 * Math.pow(1.3, u.lean)), ok: true },
+    { cat: 7, key: 'lean', n: '⚙️ Lean-effektivisering', d: `+4 % fart for alle og −4 % administrasjonskostnader (${lvl('lean')})`, cost: Math.round(4000 * Math.pow(1.3, u.lean)), ok: true },
     { cat: 7, key: 'premium', n: '💎 Premiumservice', d: `+3 % pris på alle jobber (${lvl('premium')})`, cost: Math.round(5000 * Math.pow(1.3, u.premium)), ok: true },
     { cat: 7, key: 'brand', n: '📣 Merkevarebygging', d: `+3 % flere kunder (${lvl('brand')})`, cost: Math.round(4500 * Math.pow(1.3, u.brand)), ok: true },
   );
@@ -1021,7 +1072,7 @@ function update() {
   $('#money').style.color = S.money < 0 ? 'var(--bad)' : '';
   $('#debtStat').style.display = S.debt > 0 ? '' : 'none';
   $('#debt').textContent = kr(S.debt);
-  const pnl = sum(S.led.inc) - sum(S.led.exp) - fixedCosts() + fixedIncome();
+  const pnl = sum(S.led.inc) - sum(S.led.exp) - fixedCosts() + fixedIncome() - realCostEst();
   $('#pnl').textContent = (pnl >= 0 ? '+' : '') + kr(pnl);
   $('#pnl').style.color = pnl >= 0 ? 'var(--good)' : 'var(--bad)';
   $('#day').textContent = S.day;
@@ -1134,7 +1185,7 @@ render();
 if (S.day === 1 && S.served === 0) {
   showModal(`<h3>Velkommen, verkstedsjef! 🔧</h3>
     <p>Du har overtatt et lite verksted med én løftebukk og lærlingen Ola.</p>
-    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>🔩 Hver jobb koster deler (30 % av prisen).<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie og 22 % skatt av overskuddet.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
+    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>🔩 Hver jobb koster deler (30 % av prisen).<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
     <p class="note">Mellomrom = pause. Spillet lagres automatisk etter hver dag.</p>
     <button class="btn" id="mok">Åpne verkstedet</button>`);
   $('#mok').onclick = hideModal;
