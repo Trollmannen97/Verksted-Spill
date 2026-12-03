@@ -1,9 +1,9 @@
 // Tegner skjermen. render() bygger HTML-en på nytt (når noe er endret),
 // update() oppdaterer tall og progresjonsbarer hver frame.
 
-import { DAY_LEN, JOBS, LEVELS, STAFF, STAFF_KEYS } from './data';
-import { fixedCosts, fixedIncome, growthF, payMult, realCostEst, wage, wageMult } from './economy';
-import { mechRate, trainCost } from './game';
+import { BONUS, DAY_LEN, JOBS, LEVELS, PRICE_MAX, PRICE_MIN, STAFF, STAFF_KEYS } from './data';
+import { acceptChance, demandF, fixedCosts, fixedIncome, growthF, payMult, price, realCostEst, wage, wageMult } from './economy';
+import { fatigue, faultText, mechRate, moodIcon, morale, trainCost } from './game';
 import { makeLong, mProg, newDaily } from './missions';
 import { CATS, shopItems, shopTab, type ShopItem } from './shop';
 import { S, clearDirty, cur, qMax } from './state';
@@ -20,7 +20,7 @@ function stars(r: number): string {
 let lastShopKey = '';
 function shopKey(): string {
   return shopItems().map(i => S.money >= i.cost ? 1 : 0).join('')
-    + cur().bays.map(b => b.mech ? +(S.money >= trainCost(b.mech)) : 0).join('');
+    + cur().bays.map(b => b.mech ? +(S.money >= trainCost(b.mech)) : 0).join('') + +(S.money >= BONUS);
 }
 export const shopChanged = (): boolean => shopKey() !== lastShopKey;
 
@@ -37,11 +37,18 @@ export function render(): void {
       <div class="mr">${m.done ? '✓ Fullført – ' + kr(m.reward) + ' utbetalt' : m.failed ? '✗ Feilet – nytt oppdrag i morgen' : 'Belønning: ' + kr(m.reward) + ' + omdømme'}</div>
     </div>`).join('');
 
+  const p = price(), pp = Math.round(p * 100), demand = 1 / demandF();
+  $('#price').innerHTML = `<span title="Høy pris: mer betalt per bil, men færre kunder, mindre omdømme per jobb og færre som sier ja til ekstra reparasjoner.">💰 Timepris</span>
+    <button class="btn" data-price="-1" ${p <= PRICE_MIN + 1e-9 ? 'disabled' : ''} aria-label="Senk prisen">−</button>
+    <b class="${pp > 100 ? 'pos' : pp < 100 ? 'neg' : ''}">${pp} %</b>
+    <button class="btn" data-price="1" ${p >= PRICE_MAX - 1e-9 ? 'disabled' : ''} aria-label="Øk prisen">+</button>
+    <span class="pn">${pp === 100 ? 'Normalpris' : `Kunder ×${demand.toFixed(1).replace('.', ',')}`}</span>`;
+
   $('#queue').innerHTML = L.queue.length ? L.queue.map(c => `
-    <div class="car ${c.vip ? 'vip' : ''} ${c.fleet ? 'fleet' : ''}" data-qid="${c.id}" title="Klikk for å kjøre inn">
+    <div class="car ${c.vip ? 'vip' : ''} ${c.fleet ? 'fleet' : ''} ${c.warranty ? 'back' : ''}" data-qid="${c.id}" title="Klikk for å kjøre inn">
       <div class="ico" style="filter:hue-rotate(${c.hue}deg)">${c.emoji}</div>
-      <div><div class="t">${c.vip ? '⭐ VIP · ' : ''}${c.fleet ? '🏢 ' : ''}${JOBS[c.job].icon} ${JOBS[c.job].name}</div>
-      <div class="s">${c.owner} · ${c.model} · ~${kr(c.pay * payMult())}</div>
+      <div><div class="t">${c.warranty ? '🔁 Garanti · ' : ''}${c.vip ? '⭐ VIP · ' : ''}${c.fleet ? '🏢 ' : ''}${JOBS[c.job].icon} ${JOBS[c.job].name}</div>
+      <div class="s">${c.owner} · ${c.model} · ${c.warranty ? 'gratis' : '~' + kr(c.pay * payMult())}</div>
       <div class="bar"><i id="pb-${c.id}"></i></div></div>
     </div>`).join('') : '<div class="empty">Ingen biler i kø.<br>Hent deg en kaffe ☕</div>';
   $('#qcount').textContent = `${L.queue.length}/${qMax()}`;
@@ -57,10 +64,19 @@ export function render(): void {
       ${m ? `<div class="mech">👷 ${m.name} <span class="lvl" title="Lønn ${wage(m)} kr/dag">${LEVELS[m.lvl].title}</span>
         ${b.sick! > 0 ? '<span class="sick">🤒 Syk</span>' : m.lvl < 3 ? `<button class="btn train" data-train="${i}" ${S.money < trainCost(m) ? 'disabled' : ''} title="Kurs til ${LEVELS[m.lvl + 1].title.toLowerCase()}: ${kr(trainCost(m))}. Ny lønn: ${Math.round(LEVELS[m.lvl + 1].wage * wageMult())} kr/dag">🎓 ${kr(trainCost(m))}</button>` : ''}</div>`
           : '<div class="idle">Ingen mekaniker – ansett i butikken</div>'}
+      ${m && !(b.sick! > 0) ? `<div class="mstat">
+        <span title="Energi – slitne mekanikere jobber tregere">⚡</span><div class="bar en"><i id="eb-${i}"></i></div>
+        <span id="mo-${i}" title="Humør ${Math.round(morale(m))}/100">${moodIcon(m)}</span>
+        ${b.rest! > 0 ? '<span class="resting">😴 Pause</span>' : `${c ? '' : `<button class="btn mini" data-rest="${i}" title="Pause i 12 sek: henter seg raskt inn">☕</button>`}
+        <button class="btn mini" data-bonus="${i}" ${S.money < BONUS ? 'disabled' : ''} title="Bonus: +25 humør, litt mindre sliten">💰 ${BONUS}</button>`}
+      </div>` : ''}
       <div class="lift">${c ? `
         <div class="big ${m && !(c.stuck! > 0) ? 'working' : ''}" style="filter:hue-rotate(${c.hue}deg)">${c.emoji}</div>
         <div class="job">${c.vip ? '⭐ ' : ''}${c.fleet ? '🏢 ' : ''}${JOBS[c.job].icon} ${JOBS[c.job].name}${c.extra.map(k => ' + ' + JOBS[k].icon).join('')} · ${c.owner}</div>
         ${c.stuck! > 0 ? '<div class="stuck">⏳ Venter på deler</div>' : ''}
+        ${c.fault && m ? `<div class="ask fault">🔍 ${m.name} fant ${faultText(c.fault.job)}.<br><b>+${kr(c.fault.pay * payMult())}</b> hvis kunden sier ja (ca. ${Math.round(acceptChance() * 100)} % sjanse)
+          <div class="askb"><button class="btn yes" data-fault="${i}" data-call="1">📞 Ring kunden</button><button class="btn" data-fault="${i}" data-call="0">🤫 Ti stille</button></div>
+          <div class="bar"><i id="fb-${i}"></i></div></div>` : ''}
         <div class="bar"><i id="wb-${i}"></i></div>
         ${c.ask && m ? `<div class="ask">💬 ${c.ask.line}<br><b>+${kr(c.ask.pay * payMult())}</b> · ca. +${Math.round(c.ask.work / mechRate(m))} sek arbeid
           <div class="askb"><button class="btn yes" data-ask="${i}" data-yes="1">✅ Ja</button><button class="btn" data-ask="${i}" data-yes="0">Nei takk</button></div>
@@ -127,7 +143,7 @@ export function update(): void {
   if (S.locs.length > 1) S.locs.forEach((L, i) => {
     const el = document.getElementById('tab-' + i); if (!el) return;
     el.querySelector('.cnt')!.textContent = `${L.queue.length} i kø`;
-    el.classList.toggle('alert', i !== S.cur && (L.queue.some(c => c.patience / c.maxP < 0.35) || L.bays.some(b => b.car && b.car.ask)));
+    el.classList.toggle('alert', i !== S.cur && (L.queue.some(c => c.patience / c.maxP < 0.35) || L.bays.some(b => b.car && (b.car.ask || b.car.fault))));
   });
 
   const L = cur();
@@ -140,6 +156,17 @@ export function update(): void {
   L.bays.forEach((b, i) => {
     const el = document.getElementById('wb-' + i);
     if (el && b.car) el.style.width = Math.min(100, b.car.progress / b.car.work * 100) + '%';
+    const fb = document.getElementById('fb-' + i);
+    if (fb && b.car && b.car.fault) fb.style.width = (b.car.fault.t / 12 * 100) + '%';
+    const eb = document.getElementById('eb-' + i);
+    if (eb && b.mech) {
+      const e = 100 - fatigue(b.mech);
+      eb.style.width = e + '%';
+      eb.style.background = e > 50 ? 'var(--good)' : e > 25 ? 'var(--warn)' : 'var(--bad)';
+      eb.parentElement!.title = `Energi ${Math.round(e)} % – farten er ×${(mechRate(b.mech) / mechRate({ ...b.mech, fatigue: 0 })).toFixed(2).replace('.', ',')} av uthvilt`;
+    }
+    const mo = document.getElementById('mo-' + i);
+    if (mo && b.mech && mo.textContent !== moodIcon(b.mech)) mo.textContent = moodIcon(b.mech);
     const ab = document.getElementById('ab-' + i);
     if (ab && b.car && b.car.ask) ab.style.width = (b.car.ask.t / 10 * 100) + '%';
   });

@@ -1,12 +1,12 @@
 // Kjernen i spillet: kunder kommer, biler fikses, tiden går.
 
-import { ANGRY, ASK_LINES, CARS, DAY_LEN, HARD_AT, JOBS, JOB_KEYS, LEVELS, LOCS, MODELS, NAMES, type JobKey } from './data';
-import { addRep, expense, growthF, income, partsRate, payMult, repLoss } from './economy';
-import { randomEvent } from './events';
+import { ANGRY, ASK_LINES, BONUS, CARS, DAY_LEN, HARD_AT, JOBS, JOB_KEYS, LEVELS, LOCS, MODELS, NAMES, PRICE_MAX, PRICE_MIN, type JobKey } from './data';
+import { acceptChance, addRep, demandF, expense, growthF, income, partsRate, payMult, price, repLoss } from './economy';
+import { randomEvent, requeue } from './events';
 import { checkMissions, milestones } from './missions';
 import { endDay, goHard, openLoc } from './screens';
 import { S, cur, equity, markDirty, nextId, qMax, where } from './state';
-import type { Ask, Bay, Car, Loc, Mech } from './types';
+import type { Ask, Bay, Car, Fault, Loc, Mech } from './types';
 import { floatAt, log, toast } from './ui';
 import { $, kr, pick, rnd } from './util';
 
@@ -43,23 +43,74 @@ function spawnInterval(): number {
   const ad = S.up.ad ? (S.staff.marked ? 0.5 : 0.7) : 1;
   return rnd(4, 8) * dayF / repF * (S.rush ? 0.7 : 1) * (S.fx.snow > 0 ? 0.45 : 1)
     * (S.hard ? 0.75 : 1) * ad * (S.staff.marked ? 0.8 : 1) * growthF()
-    / (1 + 0.03 * S.up.brand) / (1 + 0.05 * S.up.sponsor);
+    / (1 + 0.03 * S.up.brand) / (1 + 0.05 * S.up.sponsor) * demandF();
+}
+
+// ---------- timepris ----------
+export function setPrice(dir: number): void {
+  const p = Math.round((price() + dir * 0.1) * 10) / 10;
+  if (p < PRICE_MIN - 1e-9 || p > PRICE_MAX + 1e-9) return;
+  S.price = p; markDirty();
 }
 
 // ---------- mekanikere ----------
+/** Tretthet 0–100 (100 = helt utslitt). */
+export const fatigue = (m: Mech): number => m.fatigue ?? 0;
+/** Humør 0–100. */
+export const morale = (m: Mech): number => m.morale ?? 70;
+const clamp100 = (v: number): number => Math.max(0, Math.min(100, v));
+/** Slitne mekanikere jobber tregere, glade jobber litt raskere. */
+export const mechForm = (m: Mech): number => (1 - 0.45 * fatigue(m) / 100) * (0.85 + 0.3 * morale(m) / 100);
+export const moodIcon = (m: Mech): string => { const v = morale(m); return v >= 80 ? '😄' : v >= 60 ? '🙂' : v >= 40 ? '😐' : v >= 20 ? '😟' : '😠'; };
+
 export function mechRate(m: Mech): number {
-  return LEVELS[m.lvl].speed * (1 + 0.2 * S.up.tools) * (S.fx.boost > 0 ? 1.5 : 1) * (S.staff.verksm ? 1.15 : 1)
+  return mechForm(m) * LEVELS[m.lvl].speed * (1 + 0.2 * S.up.tools) * (S.fx.boost > 0 ? 1.5 : 1) * (S.staff.verksm ? 1.15 : 1)
     * (1 + 0.1 * S.up.ai) * (1 + 0.04 * S.up.lean);
 }
-const canWork = (b: Bay): boolean => !!b.mech && !b.car && !(b.sick! > 0);
+const canWork = (b: Bay): boolean => !!b.mech && !b.car && !(b.sick! > 0) && !(b.rest! > 0);
 
 export const trainCost = (m: Mech): number => m.lvl * 600 * (S.up.skole ? 0.5 : 1);
 export function train(idx: number): void {
   const m = cur().bays[idx]?.mech;
   if (!m || m.lvl >= 3 || S.money < trainCost(m)) return;
-  expense('Kurs og opplæring', trainCost(m)); m.lvl++;
+  expense('Kurs og opplæring', trainCost(m)); m.lvl++; m.morale = clamp100(morale(m) + 15);
   toast(`🎓 ${m.name} er nå ${LEVELS[m.lvl].title.toLowerCase()}! Husk at lønna også går opp.`, 'good');
   markDirty();
+}
+
+/** Gi mekanikeren en pause: kan ikke jobbe, men henter seg raskt inn. */
+export function rest(idx: number): void {
+  const b = cur().bays[idx];
+  if (!b?.mech || b.car || b.sick! > 0 || b.rest! > 0) return;
+  b.rest = 12; markDirty();
+  log(`☕ ${b.mech.name} tar en pause.`);
+}
+export function bonus(idx: number): void {
+  const m = cur().bays[idx]?.mech;
+  if (!m || S.money < BONUS) return;
+  expense('Bonus', BONUS);
+  m.morale = clamp100(morale(m) + 25); m.fatigue = clamp100(fatigue(m) - 10);
+  floatAt(document.querySelector(`[data-bay="${idx}"]`), '−' + kr(BONUS), true);
+  toast(`💰 ${m.name} fikk bonus og smiler fra øre til øre.`, 'good');
+  markDirty();
+}
+
+/** Nattens hvile: tretthet går ned, humøret påvirkes, og misfornøyde kan si opp. Returnerer det som skjedde. */
+export function staffNight(): string[] {
+  const out: string[] = [];
+  for (const L of S.locs) for (const b of L.bays) {
+    const m = b.mech; if (!m) continue;
+    const f = fatigue(m);
+    if (f > 80) { m.morale = clamp100(morale(m) - 15); out.push(`😩 ${m.name} gikk hjem helt utslitt${where(L)}.`); }
+    else if (f < 40) m.morale = clamp100(morale(m) + 5);
+    if (S.up.hytte) m.morale = clamp100(morale(m) + 5);
+    m.fatigue = Math.max(0, f - 60);
+    if (morale(m) < 20 && Math.random() < (S.up.hytte ? 0.2 : 0.5)) {
+      b.mech = null; b.rest = 0;
+      out.push(`👋 ${m.name} har fått nok og sa opp${where(L)}. Løftebukken står tom.`);
+    }
+  }
+  return out;
 }
 
 /** Kjør en bil fra køen inn på første ledige løftebukk. */
@@ -100,21 +151,37 @@ function tickLoc(L: Loc, dt: number): void {
   L.spawn -= dt;
   if (L.spawn <= 0) { spawnCar(null, false, L); L.spawn = spawnInterval(); }
 
+  // Reklamasjoner: biler du fikset (eller lot være å fikse) kommer tilbake
+  if (L.back?.length) for (let i = L.back.length - 1; i >= 0; i--) {
+    const r = L.back[i];
+    if ((r.t -= dt) > 0) continue;
+    L.back.splice(i, 1);
+    comeBack(L, r.car);
+  }
+
   // Kundene i køen mister tålmodigheten
   for (let i = L.queue.length - 1; i >= 0; i--) {
     const c = L.queue[i];
     c.patience -= dt * (S.fx.grumpy > 0 ? 2 : 1);
     if (c.patience <= 0) {
       L.queue.splice(i, 1);
-      S.rep = Math.max(0, S.rep - repLoss(S.hard ? 0.4 : 0.25));
+      S.rep = Math.max(0, S.rep - repLoss(S.hard ? 0.4 : 0.25) * (c.warranty ? 2 : 1));
       S.today.lost++;
-      if (c.fleet) { expense('Kontraktsbot firmaavtale', 400); toast(`🏢 En firmabil ga opp${where(L)}. Kontraktsbot: 400 kr.`, 'bad'); }
+      if (c.warranty) toast(`😡 ${c.owner} ventet forgjeves på garantireparasjonen og skal anmelde dere.${where(L)}`, 'bad');
+      else if (c.fleet) { expense('Kontraktsbot firmaavtale', 400); toast(`🏢 En firmabil ga opp${where(L)}. Kontraktsbot: 400 kr.`, 'bad'); }
       else toast(`😠 ${c.owner} ga opp og dro${where(L)}. ${S.up.laan ? 'Lånebilen dempet skuffelsen litt.' : pick(ANGRY)}`, 'bad');
       markDirty();
     }
   }
 
   L.bays.forEach((b, idx) => {
+    const m = b.mech;
+    if (m && !(b.sick! > 0)) tire(L, b, m, dt);
+    if (b.rest! > 0) {
+      b.rest! -= dt;
+      if (b.rest! <= 0) { b.rest = 0; markDirty(); }
+      return;
+    }
     if (b.sick! > 0) {
       b.sick! -= dt;
       if (b.sick! <= 0) { b.sick = 0; markDirty(); if (b.mech) toast(`💪 ${b.mech.name} er frisk og tilbake på jobb!`, 'good'); }
@@ -123,6 +190,13 @@ function tickLoc(L: Loc, dt: number): void {
     if (!b.car || !b.mech || S.fx.blackout > 0) return;
     const c = b.car;
     if (c.stuck! > 0) { c.stuck! -= dt; if (c.stuck! <= 0) { c.stuck = 0; markDirty(); } return; }
+    if (c.fault) {
+      c.fault.t -= dt;
+      if (c.fault.t <= 0) keepQuiet(L, c);
+      return; // mekanikeren venter på beskjed
+    }
+    if (!c.checked && !c.warranty && c.progress / c.work > 0.5) findFault(L, b, c);
+    if (c.fault) return;
     if (c.ask) {
       c.ask.t -= dt;
       if (c.ask.t <= 0) { c.ask = null; addRep(-0.05); toast(`🤷 ${c.owner} fikk ikke svar på spørsmålet sitt og ble irritert.${where(L)}`, 'bad'); markDirty(); }
@@ -142,7 +216,102 @@ function tickLoc(L: Loc, dt: number): void {
   }
 }
 
+// ---------- tretthet ----------
+const isWorking = (b: Bay): boolean => !!b.car && !(b.car.stuck! > 0) && !b.car.fault && S.fx.blackout <= 0;
+function tire(L: Loc, b: Bay, m: Mech, dt: number): void {
+  const f = fatigue(m);
+  if (b.rest! > 0) m.fatigue = clamp100(f - dt * 6);
+  else if (isWorking(b)) m.fatigue = clamp100(f + dt * 0.85 * (S.hard ? 1.2 : 1) * (S.up.pauserom ? 0.75 : 1));
+  else m.fatigue = clamp100(f - dt * 0.6 * (S.up.pauserom ? 2 : 1));
+  // Helt utslitte mekanikere kan bli syke
+  if (f > 85 && Math.random() < dt * 0.006 * (S.up.hytte ? 0.5 : 1)) {
+    b.sick = S.staff.verksm ? 10 : 20; m.fatigue = 40;
+    const had = b.car, back = had && requeue(L, had); b.car = null;
+    toast(`🤒 ${m.name} har slitt seg ut og må hvile.${had ? (back ? ' Bilen ble satt tilbake i køen.' : ' Køen var full, så kunden dro.') : ''}${where(L)}`, 'bad');
+    markDirty();
+  }
+}
+
+// ---------- skjulte feil ----------
+function findFault(L: Loc, b: Bay, c: Car): void {
+  c.checked = true;
+  const chance = (S.up.diag ? 0.3 : 0.18) + 0.03 * S.up.ai;
+  if (Math.random() >= chance) return;
+  const keys = (['service', 'brems', 'feil', 'glass', 'elbil'] as JobKey[]).filter(k => {
+    const n = JOBS[k].need;
+    return k !== c.job && !c.extra.includes(k) && (!n || S.up[n]) && (k !== 'elbil' || c.model === 'Elbil' || c.model === 'Ladehybrid');
+  });
+  if (!keys.length) return;
+  const k = pick(keys), j = JOBS[k];
+  const f: Fault = { job: k, work: j.work * rnd(0.5, 0.8), pay: rnd(...j.pay) * 0.9, t: 12 };
+  if (L.advisor) { c.fault = f; callCustomer(L, c, true); return; }
+  c.fault = f; markDirty();
+  if (L !== cur()) log(`🔍 ${b.mech!.name} fant en skjult feil på ${c.owner}s bil.${where(L)}`);
+}
+const FAULT_TEXT: Partial<Record<JobKey, string>> = {
+  service: 'at oljen er svart og filteret tett', brems: 'slitte bremseklosser', feil: 'en feilkode i motorstyringen',
+  glass: 'en steinsprut som sprer seg i frontruta', elbil: 'en svak battericelle',
+};
+export const faultText = (k: JobKey): string => FAULT_TEXT[k] || JOBS[k].name.toLowerCase();
+
+function callCustomer(L: Loc, c: Car, advisor = false): void {
+  const f = c.fault; if (!f) return;
+  c.fault = null;
+  if (Math.random() < acceptChance()) {
+    c.work += f.work; c.extraPay = (c.extraPay || 0) + f.pay; c.extra = c.extra.concat(f.job);
+    addRep(0.04); S.today.asksYes++;
+    toast(`📞 ${c.owner} sa ja til ${JOBS[f.job].name.toLowerCase()}: +${kr(f.pay * payMult())}.${advisor ? ' (servicerådgiveren ringte)' : ''}${where(L)}`, 'good');
+  } else {
+    addRep(-0.02);
+    log(`📞 ${c.owner} takket nei til ${JOBS[f.job].name.toLowerCase()}${price() > 1.1 ? ' – «Altfor dyrt!»' : '.'}${where(L)}`);
+  }
+  markDirty();
+}
+function keepQuiet(L: Loc, c: Car): void {
+  const f = c.fault; if (!f) return;
+  c.fault = null; c.hidden = { job: f.job, work: f.work };
+  log(`🤫 Dere sa ikke noe om ${JOBS[f.job].name.toLowerCase()} til ${c.owner}.${where(L)}`);
+  markDirty();
+}
+export function answerFault(idx: number, call: boolean): void {
+  const L = cur(), c = L.bays[idx]?.car;
+  if (!c?.fault) return;
+  if (call) callCustomer(L, c); else keepQuiet(L, c);
+}
+
+/** Planlegg at kunden kommer tilbake med en garantijobb. */
+function scheduleBack(L: Loc, c: Car, job: JobKey, work: number, why: string): void {
+  const car: Car = {
+    id: nextId(), job, emoji: c.emoji, hue: c.hue, model: c.model, owner: c.owner, vip: false, fleet: c.fleet,
+    work, pay: 0, progress: 0, patience: 0, maxP: 0, willAsk: false, extraPay: 0, extra: [], checked: true, warranty: true,
+  };
+  car.patience = car.maxP = 30 + S.up.coffee * 6;
+  (L.back ||= []).push({ t: rnd(15, 35), car });
+  car.model = car.model + ' · ' + why;
+}
+function comeBack(L: Loc, car: Car): void {
+  addRep(-0.15);
+  if (L.queue.length >= qMax(L)) {
+    addRep(-0.25);
+    toast(`😡 ${car.owner} kom tilbake med reklamasjon, men køen var full. Det ble en sint anmeldelse.${where(L)}`, 'bad');
+    return;
+  }
+  L.queue.unshift(car);
+  toast(`🔁 ${car.owner} er tilbake: ${JOBS[car.job].name.toLowerCase()} må fikses gratis på garanti.${where(L)}`, 'bad');
+  markDirty();
+}
+
 function finishCar(L: Loc, b: Bay, idx: number, c: Car, m: Mech): void {
+  if (c.warranty) {
+    expense('Garantiarbeid (deler)', rnd(...JOBS[c.job].pay) * partsRate());
+    addRep(0.05); S.served++; S.today.served++; m.jobs = (m.jobs || 0) + 1;
+    log(`🔧 Garantijobben for ${c.owner} er ferdig. Kunden er litt blidere igjen.${where(L)}`);
+    b.car = null; markDirty();
+    return;
+  }
+  // Slurv og stillhet kan straffe seg senere
+  if (c.hidden && Math.random() < 0.5) scheduleBack(L, c, c.hidden.job, c.hidden.work, 'ignorert feil');
+  else if (fatigue(m) > 70 && Math.random() < Math.min(0.3, (fatigue(m) - 70) / 100)) scheduleBack(L, c, c.job, JOBS[c.job].work * 0.5, `slurv av ${m.name}`);
   const base = c.pay * payMult(), extra = (c.extraPay || 0) * payMult();
   c.ask = null; // jobben ble ferdig før kunden fikk svar
   let total = base + extra;
@@ -156,7 +325,7 @@ function finishCar(L: Loc, b: Bay, idx: number, c: Car, m: Mech): void {
   if (S.up.app) S.rep = Math.min(5, S.rep + 0.02);
   if (S.up.bilpleie && Math.random() < 0.15) { income('Bilpleie & polering', 350); total += 350; log(`✨ ${c.owner} kjøpte polering i tillegg.${where(L)}`); }
   S.served++; S.today.served++;
-  S.rep = Math.min(5, S.rep + 0.06);
+  S.rep = Math.min(5, S.rep + 0.06 * Math.max(0.15, (1.6 - price()) / 0.6));
   if (L === cur()) floatAt(document.querySelector(`[data-bay="${idx}"]`), '+' + kr(total));
   else floatAt(document.getElementById('tab-' + S.locs.indexOf(L)), '+' + kr(total));
   if (Math.random() < 0.12) log(`⭐ ${c.owner} var fornøyd med ${JOBS[c.job].name.toLowerCase()} på ${c.model.toLowerCase()}en.${where(L)}`);

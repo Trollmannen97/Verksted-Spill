@@ -33,8 +33,14 @@ export const taxRate = (): number => S.staff.regn ? 0.15 : 0.22;
 /** Prisstigning: faste kostnader øker 1 % per dag (maks +60 %). */
 export const inflation = (): number => Math.min(1.6, 1 + 0.01 * (S.day - 1));
 export const partsRate = (): number => Math.max(0.15, (S.up.lager ? 0.25 : 0.30) - 0.02 * S.up.autodeler);
+/** Timeprisen du har satt (1 = normal). */
+export const price = (): number => S.price ?? 1;
+/** Høy pris gir færre kunder: ventetiden mellom biler ganges med dette. */
+export const demandF = (): number => Math.pow(price(), 1.6);
+/** Sjansen for at kunden sier ja til en ekstra reparasjon du ringer om. */
+export const acceptChance = (): number => Math.max(0.2, Math.min(0.95, 0.8 - (price() - 1) * 0.9 + (S.rep - 3) * 0.05));
 export function payMult(): number {
-  return (0.7 + S.rep * 0.1) * (S.hard ? 1.25 : 1) * (S.staff.admin ? 1.08 : 1)
+  return price() * (0.7 + S.rep * 0.1) * (S.hard ? 1.25 : 1) * (S.staff.admin ? 1.08 : 1)
     * (S.up.valet ? 1.12 : 1) * (S.up.showroom ? 1.05 : 1) * (1 + 0.03 * S.up.premium);
 }
 

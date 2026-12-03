@@ -7,6 +7,8 @@ export const AGA = 0.141; // arbeidsgiveravgift
 export const MAX_BAYS = 10;
 export const LOAN_RATE = 0.015;
 export const ADVISOR_WAGE = 180;
+export const BONUS = 300;
+export const PRICE_MIN = 0.7, PRICE_MAX = 1.5;
 
 // ---------- jobber ----------
 export type JobKey = 'service' | 'dekk' | 'brems' | 'feil' | 'glass' | 'lakk' | 'elbil';
@@ -69,7 +71,7 @@ export const STAFF_KEYS = Object.keys(STAFF) as StaffKey[];
 export const LEVEL_KEYS = ['tools', 'coffee', 'hotel', 'lade', 'booking', 'ai', 'autodeler', 'leie', 'abo', 'sponsor', 'lean', 'premium', 'brand'] as const;
 /** Oppgraderinger man enten har eller ikke har. */
 export const FLAG_KEYS = ['glass', 'lakk', 'diag', 'elbil', 'aggregat', 'lager', 'vask', 'laan', 'ad', 'bilpleie', 'proff', 'firma', 'bruktbil',
-  'dekkrobot', 'vaskrobot', 'skole', 'app', 'sol', 'valet', 'racing', 'showroom', 'hytte', 'museum', 'ownHQ'] as const;
+  'pauserom', 'dekkrobot', 'vaskrobot', 'skole', 'app', 'sol', 'valet', 'racing', 'showroom', 'hytte', 'museum', 'ownHQ'] as const;
 export type LevelKey = typeof LEVEL_KEYS[number];
 export type FlagKey = typeof FLAG_KEYS[number];
 export type Upgrades = Record<LevelKey, number> & Record<FlagKey, boolean> & { owned: Record<string, boolean> };

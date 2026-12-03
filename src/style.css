@@ -135,3 +135,15 @@ section h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppe
 .shop .item.owned{opacity:.55}
 .bankrow{display:flex;gap:8px;margin-bottom:10px}
 #modal .bankrow .btn{width:auto;flex:1;padding:8px 4px}
+.price{display:flex;align-items:center;gap:6px;font-size:12px;margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.price .btn{padding:1px 9px;font-weight:700}
+.price b{min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.price .pn{margin-left:auto;color:var(--muted)}
+.car.back{border-left:4px solid var(--bad)}
+.mstat{display:flex;align-items:center;gap:5px;font-size:12px}
+.mstat .bar.en{flex:1;margin-top:0;min-width:30px}
+.btn.mini{padding:1px 6px;font-size:11px}
+.resting{font-size:11px;color:var(--accent);font-weight:600}
+.ask.fault{border-color:var(--accent)}
+.ask.fault .bar i{background:var(--accent)}
+.price span{white-space:nowrap}

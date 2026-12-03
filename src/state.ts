@@ -64,7 +64,7 @@ export function load(): State | null {
     }
     // Det som skjer midt på en dag lagres ikke: start dagen på nytt med tomme køer.
     s.time = 0; s.cur = 0;
-    s.locs.forEach((L: Loc) => { L.queue = []; L.spawn = 2; L.bays.forEach(b => { b.car = null; b.sick = 0; }); });
+    s.locs.forEach((L: Loc) => { L.queue = []; L.spawn = 2; L.bays.forEach(b => { b.car = null; b.sick = 0; b.rest = 0; }); L.back = L.back || []; });
     s.fx = freshFx(); s.ev = 30; s.saleT = 30;
     s.up = Object.assign(freshUpgrades(), s.up);
     s.hard = !!s.hard; s.done = s.done || {};

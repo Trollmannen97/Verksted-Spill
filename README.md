@@ -8,6 +8,9 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 - Klikk på biler i køen for å kjøre dem inn på en ledig løftebukk.
 - Kundene blir sure og drar hvis de venter for lenge. Da faller omdømmet.
 - Bruk pengene på løftebukker, mekanikere, utstyr, kontorfolk og nye inntektskilder.
+- Sett timeprisen selv (70–150 %). Høy pris gir mer per bil, men færre kunder, mindre omdømme per jobb og færre som sier ja til ekstraarbeid.
+- Mekanikerne finner av og til skjulte feil. Ring kunden for å selge reparasjonen, eller ti stille og risiker at bilen kommer tilbake som gratis garantijobb.
+- Mekanikere blir slitne og tregere når de jobber. Gi dem ☕ pause eller 💰 bonus. Utslitte mekanikere kan bli syke, gjøre slurv eller si opp hvis humøret blir for dårlig.
 - Ved slutten av hver dag betaler du lønn, arbeidsgiveravgift, husleie og skatt.
 - Går kassa under −1 000 kr, går du konkurs.
 

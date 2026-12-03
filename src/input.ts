@@ -1,6 +1,6 @@
 // Mus, berøring og tastatur.
 
-import { answerAsk, assign, train } from './game';
+import { answerAsk, answerFault, assign, bonus, rest, setPrice, train } from './game';
 import { confirmReset, openAccounts, openBank } from './screens';
 import { buy, setShopTab } from './shop';
 import { S, markDirty, setSpeedValue, speed } from './state';
@@ -26,12 +26,16 @@ function act(target: Element): void {
   const l = get('[data-loc]'); if (l) return switchLoc(+l.dataset.loc!);
   const st = get('[data-stab]'); if (st) return setShopTab(+st.dataset.stab!);
   const a = get('[data-ask]'); if (a) return answerAsk(+a.dataset.ask!, a.dataset.yes === '1');
+  const f = get('[data-fault]'); if (f) return answerFault(+f.dataset.fault!, f.dataset.call === '1');
+  const r = get('[data-rest]'); if (r) return rest(+r.dataset.rest!);
+  const bo = get('[data-bonus]'); if (bo && enabled(bo)) return bonus(+bo.dataset.bonus!);
+  const p = get('[data-price]'); if (p && enabled(p)) return setPrice(+p.dataset.price!);
   const s = get('[data-speed]'); if (s) setSpeed(+s.dataset.speed!);
 }
 
 // Hvilken handling et element utløser. Sammenlignes ved trykk og slipp i stedet for selve
 // elementet, fordi render() bytter ut DOM-en mens man holder inne.
-const ACT_SEL = '[data-qid],[data-buy],[data-train],[data-loc],[data-stab],[data-ask],[data-speed]';
+const ACT_SEL = '[data-qid],[data-buy],[data-train],[data-loc],[data-stab],[data-ask],[data-fault],[data-rest],[data-bonus],[data-price],[data-speed]';
 const actKey = (el: Element | null): string => {
   const a = el?.closest<HTMLElement>(ACT_SEL);
   return a ? JSON.stringify(a.dataset) : '';

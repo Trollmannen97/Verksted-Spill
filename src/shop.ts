@@ -42,6 +42,7 @@ export function shopItems(): ShopItem[] {
     { cat: 0, key: 'lakk', n: 'Lakkboks', d: 'Låser opp skade & lakk – store jobber', cost: 3000, ok: !u.lakk },
   ];
   for (let l = 1; l <= 3; l++) items.push({ cat: 1, local: true, key: 'hire' + l, n: `Ansett ${LEVELS[l].title.toLowerCase()}`, d: `Fart ×${LEVELS[l].speed} · lønn ${Math.round(LEVELS[l].wage * wm)} kr/dag`, cost: LEVELS[l].hire, ok: freeBay, why: 'Trenger ledig løftebukk' });
+  items.push({ cat: 1, key: 'pauserom', n: '🛋️ Pauserom', d: 'Mekanikerne blir 25 % mindre slitne og henter seg inn dobbelt så fort når de er ledige', cost: 2000, ok: !u.pauserom, own: u.pauserom });
   items.push({ cat: 1, local: true, key: 'advisor', n: 'Servicerådgiver', d: `Kjører inn biler automatisk · lønn ${Math.round(ADVISOR_WAGE * wm)} kr/dag`, cost: 1800, ok: !L.advisor, own: L.advisor });
   for (const k of STAFF_KEYS) { const s = STAFF[k]; items.push({ cat: 2, key: 'staff:' + k, n: `${s.icon} ${s.n}`, d: `${s.d} · lønn ${Math.round(s.wage * wm)} kr/dag`, cost: s.hire, ok: !S.staff[k], own: !!S.staff[k] }); }
   items.push(

@@ -5,6 +5,7 @@ import {
   bookDayEnd, borrow, creditLimit, fixedCosts, fixedIncome, inflation, installment,
   overheadRate, realCostEst, repay, taxRate,
 } from './economy';
+import { staffNight } from './game';
 import { checkMissions, makeLong, newDaily } from './missions';
 import { S, allBays, clearSave, fresh, markDirty, newLed, newLoc, newToday, save, setState } from './state';
 import type { Ledger } from './types';
@@ -126,6 +127,7 @@ export function endDay(): void {
   checkMissions(true);
   bookDayEnd();
   S.up.ad = false;
+  const night = staffNight();
   const led = S.led, inc = sum(led.inc), exp = sum(led.exp), net = inc - exp - led.tax;
   S.hist.push({ day: S.day, inc, exp, tax: led.tax, net, cash: S.money });
   if (S.hist.length > 30) S.hist.shift();
@@ -134,6 +136,7 @@ export function endDay(): void {
   showModal(`
     <h3>${bankrupt ? '💸 Konkurs!' : `Dag ${S.day} ferdig`}</h3>
     <p>🚗 ${t.served} biler fikset · 😠 ${t.lost} kunder dro</p>
+    ${night.length ? `<ul>${night.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
     ${ledgerHtml(led, false)}
     <table><tr><td><b>Kasse</b></td><td class="${S.money >= 0 ? '' : 'neg'}"><b>${kr(S.money)}</b></td></tr>
     ${S.debt ? `<tr><td>Gjeld i banken</td><td class="neg">${kr(S.debt)}</td></tr>` : ''}</table>
@@ -163,7 +166,7 @@ function nextDay(): void {
 export function showWelcome(): void {
   showModal(`<h3>Velkommen, verkstedsjef! 🔧</h3>
     <p>Du har overtatt et lite verksted med én løftebukk og lærlingen Ola.</p>
-    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>🔩 Hver jobb koster deler (30 % av prisen).<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
+    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>💰 Du bestemmer timeprisen selv: høy pris gir mer per bil, men færre kunder.<br>🔍 Mekanikerne finner av og til skjulte feil – ring kunden, eller ti stille og håp det går bra.<br>⚡ Mekanikere blir slitne og tregere utover dagen. Gi dem pause eller bonus, ellers kan de bli syke eller si opp.<br>🔩 Hver jobb koster deler (30 % av prisen).<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
     <p class="note">Mellomrom = pause. Spillet lagres automatisk etter hver dag.</p>
     <button class="btn" id="mok">Åpne verkstedet</button>`);
   onOk();

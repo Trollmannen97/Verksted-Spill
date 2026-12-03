@@ -18,9 +18,11 @@ interface GameEvent {
 }
 
 const sickTime = (): number => S.staff.verksm ? 10 : 20;
+/** Endre humøret til alle mekanikere. */
+const cheer = (d: number): void => { for (const L of S.locs) for (const b of L.bays) if (b.mech) b.mech.morale = Math.max(0, Math.min(100, (b.mech.morale ?? 70) + d)); };
 
 /** Sett en påbegynt bil tilbake først i køen. Er køen full, henter kunden bilen og drar. */
-function requeue(L: Loc, car: Car): boolean {
+export function requeue(L: Loc, car: Car): boolean {
   if (L.queue.length < qMax(L)) { car.patience = car.maxP; L.queue.unshift(car); return true; }
   log(`🚗 Køen var full, så ${car.owner} hentet bilen og kjørte til et annet verksted.${where(L)}`);
   return false;
@@ -65,8 +67,8 @@ const EVENTS: GameEvent[] = [
 
   { w: 2, ok: () => S.money >= 250, run() {
     choice('🍕 Lunsj?', 'Mekanikerne er sultne og begynner å se lengselsfullt mot pizzeriaen over gata.', [
-      { label: 'Spander pizza (250 kr) – 50 % raskere i 25 sek', fn() { expense('Velferd (pizza)', 250); S.fx.boost = 25; toast('🍕 Pizza! Mekanikerne jobber som lyn.', 'good'); } },
-      { label: 'Matpakke i dag', fn() { toast('🥪 Brødskive med brunost. Stemningen er… grei.'); } },
+      { label: 'Spander pizza (250 kr) – 50 % raskere i 25 sek', fn() { expense('Velferd (pizza)', 250); S.fx.boost = 25; cheer(8); toast('🍕 Pizza! Mekanikerne jobber som lyn – og humøret steg.', 'good'); } },
+      { label: 'Matpakke i dag', fn() { cheer(-3); toast('🥪 Brødskive med brunost. Stemningen er… grei.'); } },
     ]); } },
 
   { w: 2, ok: L => L.queue.length > 0 && S.money >= 200, run(L) {
@@ -101,16 +103,16 @@ const EVENTS: GameEvent[] = [
     ]); } },
 
   { w: 1, ok: L => S.money >= 400 && L.bays.some(b => b.mech), run(L) {
-    const m = pick(L.bays.filter(b => b.mech)).mech!;
+    const m = L.bays.filter(b => b.mech).map(b => b.mech!).sort((a, z) => (a.morale ?? 70) - (z.morale ?? 70) + rnd(-15, 15))[0];
     choice('💬 Lønnsprat', `${m.name}${S.locs.length > 1 ? ' på ' + L.name : ''} banker på døra: «Jeg har fått et tilbud fra et annet verksted…»`, [
-      { label: 'Gi en bonus (400 kr)', fn() { expense('Bonus', 400); S.fx.boost = 20; toast(`😊 ${m.name} blir, og hele kjeden jobber ekstra hardt en stund.`, 'good'); } },
+      { label: 'Gi en bonus (400 kr)', fn() { expense('Bonus', 400); S.fx.boost = 20; m.morale = Math.min(100, (m.morale ?? 70) + 25); toast(`😊 ${m.name} blir, og hele kjeden jobber ekstra hardt en stund.`, 'good'); } },
       { label: '«Lykke til der borte»', fn() {
         const b = L.bays.find(b => b.mech === m);
-        if (b && Math.random() < (S.up.hytte ? 0.1 : 0.4)) {
+        if (b && Math.random() < (1 - (m.morale ?? 70) / 100) * (S.up.hytte ? 0.3 : 0.9)) {
           if (b.car) requeue(L, b.car);
           b.mech = null; b.car = null; b.sick = 0;
           toast(`👋 ${m.name} sa opp på dagen. Løftebukken står uten mekaniker.${where(L)}`, 'bad');
-        } else toast(`🤷 ${m.name} ble likevel. Det var visst bløff.`); } },
+        } else { m.morale = Math.max(0, (m.morale ?? 70) - 15); toast(`🤷 ${m.name} ble likevel, men er ikke fornøyd.`); } } },
     ]); } },
 ];
 

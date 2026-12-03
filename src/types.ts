@@ -1,6 +1,15 @@
 import type { JobKey, StaffKey, Upgrades } from './data';
 
-export interface Mech { name: string; lvl: number; jobs?: number }
+export interface Mech {
+  name: string; lvl: number; jobs?: number;
+  /** 0–100: stiger når mekanikeren jobber, synker ved hvile. Mangler = 0. */
+  fatigue?: number;
+  /** 0–100: humør. Mangler = 70. */
+  morale?: number;
+}
+
+/** Mekanikeren har funnet en skjult feil: ring kunden eller ti stille. */
+export interface Fault { job: JobKey; work: number; pay: number; t: number }
 
 /** Kunden spør om tilleggsarbeid mens bilen står på løftebukken. */
 export interface Ask { job: JobKey; work: number; pay: number; t: number; line: string }
@@ -14,11 +23,23 @@ export interface Car {
   extraPay: number; extra: JobKey[];
   /** Sekunder igjen å vente på deler. */
   stuck?: number;
+  /** Bilen er sjekket for skjulte feil. */
+  checked?: boolean;
+  /** Funnet feil som venter på svar (arbeidet står stille så lenge). */
+  fault?: Fault | null;
+  /** Feil du valgte å tie om – kan komme tilbake som garantijobb. */
+  hidden?: { job: JobKey; work: number } | null;
+  /** Garantijobb: kunden betaler ingenting. */
+  warranty?: boolean;
 }
 
-export interface Bay { mech: Mech | null; car: Car | null; sick?: number }
+export interface Bay { mech: Mech | null; car: Car | null; sick?: number; /** Sekunder igjen av pausen. */ rest?: number }
 
-export interface Loc { name: string; bays: Bay[]; queue: Car[]; spawn: number; advisor: boolean; queueUp: number }
+export interface Loc {
+  name: string; bays: Bay[]; queue: Car[]; spawn: number; advisor: boolean; queueUp: number;
+  /** Biler som kommer tilbake med reklamasjon om t sekunder. */
+  back?: { t: number; car: Car }[];
+}
 
 export interface Ledger {
   inc: Record<string, number>; exp: Record<string, number>;
@@ -47,4 +68,6 @@ export interface State {
   saleT: number; fx: Effects; ev: number;
   /** Strømpris i kr/kWh (settes ved dagens slutt). */
   spot?: number;
+  /** Timepris i forhold til normalt (0,7–1,5). Mangler = 1. */
+  price?: number;
 }
