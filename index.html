@@ -135,6 +135,11 @@ section h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppe
 .askb .btn{flex:1;padding:3px 6px;font-size:12px}
 .askb .btn.yes{background:var(--good);color:#fff;border-color:var(--good)}
 .ask .bar i{background:var(--warn)}
+.stabs{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.stab{font-size:12px;padding:4px 7px;display:inline-flex;align-items:center;gap:4px}
+.stab .sn{background:var(--good);color:#fff;border-radius:999px;font-size:10px;padding:0 6px;font-weight:700}
+.stab.on .sn{background:#fff;color:var(--accent)}
+.shop .item.owned{opacity:.55}
 .bankrow{display:flex;gap:8px;margin-bottom:10px}
 #modal .bankrow .btn{width:auto;flex:1;padding:8px 4px}
 </style>
@@ -174,6 +179,7 @@ section h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppe
   </section>
   <section class="shop">
     <h2><span>Butikk</span></h2>
+    <div class="stabs" id="shoptabs"></div>
     <div id="shop"></div>
   </section>
 </main>
@@ -200,10 +206,13 @@ const JOBS = {
   lakk:    { name: 'Skade & lakk',  icon: '🎨', work: 18, pay: [550, 800], w: 2, need: 'lakk' },
   elbil:   { name: 'Elbil-batteri', icon: '🔋', work: 11, pay: [380, 520], w: 3, need: 'elbil' },
 };
-// Lokasjoner: neste åpnes når kassa når «at». Legg til flere linjer for flere steder.
+// Lokasjoner: «at» = åpner automatisk når kassa når beløpet, «price» = kan kjøpes i butikken (i rekkefølge).
 const LOCS = [
   { name: 'Hovedverkstedet' },
   { name: 'Lillestrøm', at: 30000, rent: 1000 },
+  { name: 'Ryen', price: 75000, rent: 1500 },
+  { name: 'Fornebu', price: 180000, rent: 2000 },
+  { name: 'Økern', price: 400000, rent: 2500 },
 ];
 const CARS = ['🚗', '🚙', '🚐', '🏎️', '🚘', '🛻'];
 const MODELS = ['Stasjonsvogn', 'SUV', 'Elbil', 'Kombi', 'Varebil', 'Sportsbil', 'Ladehybrid', 'Pickup'];
@@ -246,7 +255,10 @@ function fresh() {
     locs: [newLoc(LOCS[0].name, 'Ola')], cur: 0,
     up: { tools: 0, coffee: 0, glass: false, lakk: false, hotel: 0,
           diag: false, elbil: false, aggregat: false, lager: false, vask: false, laan: false, ad: false,
-          bilpleie: false, lade: 0, proff: false, firma: false, bruktbil: false },
+          bilpleie: false, lade: 0, proff: false, firma: false, bruktbil: false,
+          booking: 0, ai: 0, autodeler: 0, dekkrobot: false, vaskrobot: false, skole: false, app: false, sol: false,
+          valet: false, abo: 0, leie: 0, sponsor: 0, racing: false, showroom: false, hytte: false, museum: false,
+          lean: 0, premium: 0, brand: 0, ownHQ: false, owned: {} },
     staff: {},
     hard: false,
     served: 0, today: newToday(),
@@ -294,12 +306,16 @@ const wagesStaff = () => Object.keys(S.staff).filter(k => S.staff[k]).reduce((s,
   + S.locs.filter(L => L.advisor).length * Math.round(ADVISOR_WAGE * wageMult());
 function rents() {
   const r = [];
-  if (S.hard) r.push(['storverksted', 500]);
-  S.locs.slice(1).forEach((L, i) => r.push([L.name, LOCS[i + 1].rent || 0]));
+  if (S.hard && !S.up.ownHQ) r.push(['storverksted', 500]);
+  S.locs.slice(1).forEach((L, i) => { if (!S.up.owned[L.name]) r.push([L.name, LOCS[i + 1].rent || 0]); });
   return r;
 }
 function fixedCosts() { const w = wagesMech() + wagesStaff(); return w + Math.round(w * AGA) + rents().reduce((s, r) => s + r[1], 0); }
-function fixedIncome() { return S.up.hotel * 120 + (S.up.firma ? 600 : 0) + S.up.lade * 180 + (S.up.proff ? 400 : 0); }
+function fixedIncome() {
+  const u = S.up;
+  return u.hotel * 120 + (u.firma ? 600 : 0) + u.lade * 180 + (u.proff ? 400 : 0)
+    + (u.sol ? 300 : 0) + u.abo * 250 + u.leie * 500 + (u.museum ? 1000 : 0);
+}
 function bookDayEnd() {
   const wm = wagesMech(), ws = wagesStaff();
   if (wm) expense('Lønn mekanikere', wm);
@@ -310,6 +326,15 @@ function bookDayEnd() {
   if (S.up.proff) income('Delesalg Proff-senter', rnd(250, 550));
   if (S.up.firma) income('Firmabilavtale (fast)', 600);
   if (S.up.lade) income('Kundelading', 180 * S.up.lade);
+  if (S.up.sol) income('Strømsalg solceller', 300);
+  if (S.up.abo) income('Serviceavtaler', 250 * S.up.abo);
+  if (S.up.leie) income('Leiebilutleie', 500 * S.up.leie);
+  if (S.up.museum) income('Museumsbilletter', 1000);
+  if (S.up.sponsor) up(0.05 * S.up.sponsor);
+  if (S.up.racing) {
+    if (Math.random() < 0.35) { const p = rnd(2500, 7000); income('Premiepenger racing', p); up(0.1); toast(`🏁 Racerteamet vant kveldens løp! Premie: ${kr(p)}.`, 'good'); }
+    else { expense('Racing-drift', 900); log('🏎️ Racerteamet kom ikke på pallen i kveld.'); }
+  }
   if (S.debt > 0) {
     expense('Renter på lån (1,5 %)', S.debt * LOAN_RATE);
     const inst = installment();
@@ -404,7 +429,8 @@ function spawnCar(forceJob, vip, L = cur()) {
     for (let i = 0; i < w; i++) pool.push(k);
   }
   const key = forceJob || pick(pool), j = JOBS[key];
-  let patience = 24 + S.up.coffee * 8 + rnd(0, 8);
+  if (!vip && S.up.app && Math.random() < 0.06) vip = true;
+  let patience = (24 + S.up.coffee * 8 + rnd(0, 8)) * (1 + 0.15 * S.up.booking) * (S.up.valet ? 1.1 : 1) * (S.up.showroom ? 1.2 : 1);
   if (vip) patience *= 0.6;
   if (S.hard) patience *= 0.7;
   const fleet = !vip && S.up.firma && Math.random() < 0.25;
@@ -423,12 +449,19 @@ function spawnInterval() {
   const dayF = Math.max(0.45, 1 - (S.day - 1) * 0.05);
   const ad = S.up.ad ? (S.staff.marked ? 0.5 : 0.7) : 1;
   return rnd(4, 8) * dayF / repF * (S.rush ? 0.7 : 1) * (S.fx.snow > 0 ? 0.45 : 1)
-    * (S.hard ? 0.75 : 1) * ad * (S.staff.marked ? 0.8 : 1) * growthF();
+    * (S.hard ? 0.75 : 1) * ad * (S.staff.marked ? 0.8 : 1) * growthF()
+    / (1 + 0.03 * S.up.brand) / (1 + 0.05 * S.up.sponsor);
 }
-function mechRate(m) { return LEVELS[m.lvl].speed * (1 + 0.2 * S.up.tools) * (S.fx.boost > 0 ? 1.5 : 1) * (S.staff.verksm ? 1.15 : 1); }
+function mechRate(m) {
+  return LEVELS[m.lvl].speed * (1 + 0.2 * S.up.tools) * (S.fx.boost > 0 ? 1.5 : 1) * (S.staff.verksm ? 1.15 : 1)
+    * (1 + 0.1 * S.up.ai) * (1 + 0.04 * S.up.lean);
+}
 const canWork = b => b.mech && !b.car && !(b.sick > 0);
-function payMult() { return (0.7 + S.rep * 0.1) * (S.hard ? 1.25 : 1) * (S.staff.admin ? 1.08 : 1); }
-const partsRate = () => S.up.lager ? 0.25 : 0.30;
+function payMult() {
+  return (0.7 + S.rep * 0.1) * (S.hard ? 1.25 : 1) * (S.staff.admin ? 1.08 : 1)
+    * (S.up.valet ? 1.12 : 1) * (S.up.showroom ? 1.05 : 1) * (1 + 0.03 * S.up.premium);
+}
+const partsRate = () => Math.max(0.15, (S.up.lager ? 0.25 : 0.30) - 0.02 * S.up.autodeler);
 const repLoss = base => base * (S.up.laan ? 0.5 : 1) * (S.staff.leder ? 0.5 : 1);
 
 function assign(id) {
@@ -452,7 +485,7 @@ function tick(dt) {
   checkMissions(false);
   if (!S.hard && S.money >= HARD_AT) return goHard();
   const next = LOCS[S.locs.length];
-  if (next && S.money >= next.at) return openLoc(next);
+  if (next && next.at && S.money >= next.at) return openLoc(next);
   if (S.time >= DAY_LEN) return endDay();
   S.ev -= dt;
   if (S.ev <= 0) {
@@ -491,7 +524,7 @@ function tickLoc(L, dt) {
       ac.ask.t -= dt;
       if (ac.ask.t <= 0) { ac.ask = null; up(-0.05); toast(`🤷 ${ac.owner} fikk ikke svar på spørsmålet sitt og ble irritert.${where(L)}`, 'bad'); dirty = true; }
     } else if (ac.willAsk && !ac.asked && ac.progress / ac.work > 0.25) askExtra(L, ac);
-    b.car.progress += dt * mechRate(b.mech) * (b.car.job === 'feil' && S.up.diag ? 2 : 1);
+    b.car.progress += dt * mechRate(b.mech) * (b.car.job === 'feil' && S.up.diag ? 2 : 1) * (b.car.job === 'dekk' && S.up.dekkrobot ? 3 : 1);
     if (b.car.progress >= b.car.work) {
       const c = b.car, base = c.pay * payMult(), extra = (c.extraPay || 0) * payMult();
       if (c.ask) c.ask = null; // jobben ble ferdig før kunden fikk svar
@@ -500,7 +533,10 @@ function tickLoc(L, dt) {
       if (extra) income('Tilleggsarbeid (kundeønsker)', extra);
       expense('Deler (varekost)', total * partsRate());
       S.today.jobs[c.job] = (S.today.jobs[c.job] || 0) + 1;
-      if (S.up.vask) { income('Vask', 60); total += 60; }
+      if (S.up.vask) { const v = S.up.vaskrobot ? 130 : 60; income('Vask', v); total += v; }
+      const m = b.mech; m.jobs = (m.jobs || 0) + 1;
+      if (S.up.skole && m.lvl === 1 && m.jobs >= 15) { m.lvl = 2; toast(`🎓 ${m.name} har lært nok på opplæringssenteret og er nå fagarbeider!${where(L)}`, 'good'); }
+      if (S.up.app) S.rep = Math.min(5, S.rep + 0.02);
       if (S.up.bilpleie && Math.random() < 0.15) { income('Bilpleie & polering', 350); total += 350; log(`✨ ${c.owner} kjøpte polering i tillegg.${where(L)}`); }
       S.served++; S.today.served++;
       S.rep = Math.min(5, S.rep + 0.06);
@@ -635,7 +671,7 @@ function openLoc(def) {
   S.locs.push(L); dirty = true; save();
   const n = S.locs.length;
   showModal(`<h3>📍 Ny lokasjon: ${def.name}!</h3>
-    <p>Kassa har passert ${kr(def.at)}, og konsernet har kjøpt et verksted til. Nå driver du ${n} steder samtidig:</p>
+    <p>${def.at ? `Kassa har passert ${kr(def.at)}, og konsernet har kjøpt et verksted til.` : `Du har kjøpt et nytt verksted for ${kr(def.price)}.`} Nå driver du ${n} steder samtidig:</p>
     <ul>
       <li>🔀 Alle verkstedene går hele tiden – også det du ikke ser på. Bytt med fanene eller tastene 1–${n}.</li>
       <li>🔴 Fanen blinker rødt når kunder på det andre stedet holder på å gi opp.</li>
@@ -654,7 +690,7 @@ const up = (d) => { S.rep = Math.max(0, Math.min(5, S.rep + d)); };
 const sickTime = () => S.staff.verksm ? 10 : 20;
 const EVENTS = [
   { w: 3, bad: true, ok: () => true, run() {
-    if (S.up.aggregat) return toast('⚡ Strømbrudd i nabolaget – men aggregatet startet. Vi jobber videre! 🔋', 'good');
+    if (S.up.aggregat || S.up.sol) return toast(`⚡ Strømbrudd i nabolaget – men ${S.up.sol ? 'solcellene og batteriet' : 'aggregatet'} holder oss i gang! 🔋`, 'good');
     S.fx.blackout = 10; toast('⚡ Strømbrudd! Alle løftebukker står stille i 10 sekunder.', 'bad'); } },
   { w: 3, bad: true, ok: L => L.bays.some(b => b.car && !(b.car.stuck > 0)), run(L) {
     const b = pick(L.bays.filter(b => b.car && !(b.car.stuck > 0)));
@@ -662,6 +698,7 @@ const EVENTS = [
     b.car.stuck = 12; toast(`📦 Delene til ${b.car.owner}s bil er forsinket. Løftebukken er opptatt i 12 sek.${where(L)}`, 'bad'); } },
   { w: 2, bad: true, ok: L => L.bays.filter(b => b.mech && !(b.sick > 0)).length > 1, run(L) {
     const b = pick(L.bays.filter(b => b.mech && !(b.sick > 0)));
+    if (S.up.hytte && Math.random() < 0.6) return toast(`🏔️ ${b.mech.name} kjente en forkjølelse komme, men helgen på firmahytta ga ny energi.${where(L)}`, 'good');
     b.sick = sickTime();
     if (b.car) { b.car.patience = b.car.maxP; L.queue.unshift(b.car); b.car = null; }
     toast(`🤒 ${b.mech.name} ble dårlig og må hvile i ${sickTime()} sek. Bilen ble satt tilbake i køen.${where(L)}`, 'bad'); } },
@@ -718,7 +755,7 @@ const EVENTS = [
       { label: 'Gi en bonus (400 kr)', fn() { expense('Bonus', 400); S.fx.boost = 20; toast(`😊 ${m.name} blir, og hele kjeden jobber ekstra hardt en stund.`, 'good'); } },
       { label: '«Lykke til der borte»', fn() {
         const b = L.bays.find(b => b.mech === m);
-        if (b && Math.random() < 0.4) { if (b.car) { b.car.patience = b.car.maxP; L.queue.unshift(b.car); } b.mech = null; b.car = null; b.sick = 0; toast(`👋 ${m.name} sa opp på dagen. Løftebukken står uten mekaniker.${where(L)}`, 'bad'); }
+        if (b && Math.random() < (S.up.hytte ? 0.1 : 0.4)) { if (b.car) { b.car.patience = b.car.maxP; L.queue.unshift(b.car); } b.mech = null; b.car = null; b.sick = 0; toast(`👋 ${m.name} sa opp på dagen. Løftebukken står uten mekaniker.${where(L)}`, 'bad'); }
         else toast(`🤷 ${m.name} ble likevel. Det var visst bløff.`); } },
     ]); } },
 ];
@@ -774,10 +811,13 @@ function endDay() {
 }
 
 // ---------- butikk ----------
-const CATS = ['🏗️ Verksted', '👷 Mekanikere', '🧑‍💼 Kontor & ledelse', '☕ Kundeopplevelse', '💰 Inntektskilder'];
-const LEVELED = ['tools', 'coffee', 'hotel', 'lade'];
+const CATS = ['🏗️ Verksted', '👷 Mekanikere', '🧑‍💼 Kontor', '☕ Kunder', '💰 Inntekt', '🤖 Smart', '🏆 Prestisje', '♾️ Forbedring', '📍 Ekspansjon'];
+const LEVELED = ['tools', 'coffee', 'hotel', 'lade', 'booking', 'ai', 'autodeler', 'leie', 'abo', 'sponsor', 'lean', 'premium', 'brand'];
+let shopTab = 0;
 function shopItems() {
   const freeBay = S.bays.some(b => !b.mech), u = S.up, L = cur(), wm = wageMult();
+  const lvl = (k, max) => max ? `nivå ${u[k]}/${max}` : `nivå ${u[k]} → ${u[k] + 1}`;
+  const req = (cond, why) => cond ? {} : { ok: false, why, own: false };
   const items = [
     { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${S.bays.length}/${MAX_BAYS})`, cost: Math.round(600 * Math.pow(1.5, S.bays.length - 1)), ok: S.bays.length < MAX_BAYS },
     { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 % fart for alle (nivå ${u.tools}/5)`, cost: 400 * Math.pow(2, u.tools), ok: u.tools < 5 },
@@ -802,8 +842,45 @@ function shopItems() {
     { cat: 4, key: 'proff', n: 'Proff-senter (delesalg)', d: 'Selger deler til bedrifter: 250–550 kr per dag', cost: 3000, ok: !u.proff && u.lager, own: u.proff, why: 'Krever eget delelager' },
     { cat: 4, key: 'firma', n: 'Firmabilavtale', d: '+600 kr fast per dag og flere firmabiler – men 400 kr bot hvis en firmabil gir opp', cost: 4000, ok: !u.firma, own: u.firma },
     { cat: 4, key: 'bruktbil', n: 'Bruktbilhall', d: 'Selger bruktbiler jevnlig (krever bruktbilselger). Noen blir reklamert.', cost: 5000, ok: !u.bruktbil, own: u.bruktbil },
-    { cat: 4, key: 'ad', n: 'Radioreklame', d: `${S.staff.marked ? '50' : '30'} % flere kunder resten av dagen`, cost: 500, ok: !u.ad, why: 'Kjøpt i dag' },
+    { cat: 4, key: 'ad', n: 'Radioreklame', d: `${S.staff.marked ? '50' : '30'} % flere kunder resten av dagen`, cost: 500, ok: !u.ad, own: u.ad },
+    { cat: 3, key: 'valet', n: '🚚 Henting og levering', d: 'Vi henter og leverer bilen: +12 % pris og 10 % mer tålmodige kunder', cost: 10000, ok: !u.valet, own: u.valet },
+    { cat: 4, key: 'abo', n: '🔁 Serviceavtaler (abonnement)', d: `+250 kr fast per dag per nivå (${lvl('abo', 5)})`, cost: Math.round(8000 * Math.pow(1.5, u.abo)), ok: u.abo < 5 },
+    { cat: 4, key: 'leie', n: '🚗 Leiebilavdeling', d: `+500 kr fast per dag per nivå (${lvl('leie', 3)})`, cost: Math.round(20000 * Math.pow(1.6, u.leie)), ok: u.leie < 3 },
+
+    // 🤖 Smart teknologi
+    { cat: 5, key: 'booking', n: '📅 Digital timebestilling', d: `Kundene venter 15 % lenger per nivå (${lvl('booking', 3)})`, cost: 3000 * Math.pow(2, u.booking), ok: u.booking < 3 },
+    { cat: 5, key: 'ai', n: '🧠 AI-diagnose', d: `+10 % fart for alle per nivå (${lvl('ai', 3)})`, cost: 6000 * Math.pow(2, u.ai), ok: u.ai < 3, ...req(u.diag, 'Krever diagnoseverktøy') },
+    { cat: 5, key: 'autodeler', n: '📦 Automatisk delebestilling', d: `Varekost −2 prosentpoeng per nivå, nå ${Math.round(partsRate() * 100)} % (${lvl('autodeler', 3)})`, cost: Math.round(5000 * Math.pow(1.8, u.autodeler)), ok: u.autodeler < 3, ...req(u.lager, 'Krever eget delelager') },
+    { cat: 5, key: 'dekkrobot', n: '🦾 Dekkskiftrobot', d: 'Dekkskift går 3× raskere', cost: 8000, ok: !u.dekkrobot, own: u.dekkrobot, ...req(u.hotel >= 1 || u.dekkrobot, 'Krever dekkhotell') },
+    { cat: 5, key: 'vaskrobot', n: '🫧 Vaskerobot', d: 'Vask gir 130 kr per bil i stedet for 60', cost: 7000, ok: !u.vaskrobot, own: u.vaskrobot, ...req(u.vask || u.vaskrobot, 'Krever vaskehall') },
+    { cat: 5, key: 'skole', n: '🎓 Opplæringssenter', d: 'Kurs 50 % billigere, og lærlinger blir fagarbeidere av seg selv etter 15 biler', cost: 9000, ok: !u.skole, own: u.skole },
+    { cat: 5, key: 'app', n: '📱 Kundeapp', d: 'Flere VIP-kunder og mer omdømme per fornøyd kunde', cost: 12000, ok: !u.app, own: u.app, ...req(u.booking >= 1 || u.app, 'Krever digital timebestilling') },
+    { cat: 5, key: 'sol', n: '☀️ Solcelleanlegg', d: '+300 kr/dag i strømsalg, og strømbrudd stopper ikke verkstedet', cost: 15000, ok: !u.sol, own: u.sol },
+
+    // 🏆 Prestisje
+    { cat: 6, key: 'sponsor', n: '⚽ Sponsor lokalt fotballag', d: `+5 % kunder og litt omdømme hver dag per nivå (${lvl('sponsor', 3)})`, cost: 4000 * Math.pow(2, u.sponsor), ok: u.sponsor < 3 },
+    { cat: 6, key: 'racing', n: '🏎️ Racerteam', d: 'Kjører løp hver kveld: 35 % sjanse for 2 500–7 000 kr i premie – ellers 900 kr i driftskostnad', cost: 25000, ok: !u.racing, own: u.racing },
+    { cat: 6, key: 'showroom', n: '🛋️ Showroom & kundelounge', d: 'Kundene venter 20 % lenger og betaler 5 % mer', cost: 30000, ok: !u.showroom, own: u.showroom },
+    { cat: 6, key: 'hytte', n: '🏔️ Firmahytte', d: 'Gladere ansatte: færre sykdomsdager og færre som sier opp', cost: 35000, ok: !u.hytte, own: u.hytte },
+    { cat: 6, key: 'museum', n: '🏛️ Veteranbilmuseum', d: '+1 000 kr/dag i billettinntekter', cost: 60000, ok: !u.museum, own: u.museum, ...req(S.locs.length >= 2 || u.museum, 'Krever to lokasjoner') },
+
+    // ♾️ Uendelig forbedring
+    { cat: 7, key: 'lean', n: '⚙️ Lean-effektivisering', d: `+4 % fart for alle (${lvl('lean')})`, cost: Math.round(4000 * Math.pow(1.3, u.lean)), ok: true },
+    { cat: 7, key: 'premium', n: '💎 Premiumservice', d: `+3 % pris på alle jobber (${lvl('premium')})`, cost: Math.round(5000 * Math.pow(1.3, u.premium)), ok: true },
+    { cat: 7, key: 'brand', n: '📣 Merkevarebygging', d: `+3 % flere kunder (${lvl('brand')})`, cost: Math.round(4500 * Math.pow(1.3, u.brand)), ok: true },
   );
+
+  // 📍 Ekspansjon: kjøp nye steder og egne lokaler
+  const nextI = S.locs.length, next = LOCS[nextI];
+  if (next && next.price) items.push({ cat: 8, key: 'loc', n: `🏗️ Kjøp verksted på ${next.name}`, d: `Nytt sted med én løftebukk og en lærling · husleie ${kr(next.rent)}/dag`, cost: next.price, ok: true });
+  else if (next) items.push({ cat: 8, key: 'loc', n: `🏗️ Verksted på ${next.name}`, d: `Åpner automatisk når kassa når ${kr(next.at)}`, cost: 0, ok: false, own: false, why: 'Åpner automatisk' });
+  else items.push({ cat: 8, key: 'loc', n: '🏗️ Alle lokasjoner er åpnet', d: 'Du eier hele kjeden!', cost: 0, ok: false, own: true });
+  if (S.hard) items.push({ cat: 8, key: 'ownHQ', n: '🔑 Kjøp hovedlokalet', d: 'Slipp storverksted-husleien på 500 kr per dag', cost: 40000, ok: !u.ownHQ, own: u.ownHQ });
+  S.locs.slice(1).forEach((Lc, i) => {
+    const rent = LOCS[i + 1].rent || 0;
+    items.push({ cat: 8, key: 'own:' + Lc.name, n: `🔑 Kjøp lokalene på ${Lc.name}`, d: `Slipp husleien på ${kr(rent)} per dag`, cost: rent * 50, ok: !u.owned[Lc.name], own: !!u.owned[Lc.name] });
+  });
+
   for (const it of items) if (it.own === undefined) it.own = !it.ok && !it.why;
   return items;
 }
@@ -815,7 +892,9 @@ function buy(key) {
   else invest('Investeringer', it.cost);
 
   if (key === 'ad') toast(`📻 «Trenger bilen service? Ring oss!» Reklamen går på lufta.`, 'good');
-  if (key === 'lift') S.bays.push({ mech: null, car: null });
+  if (key === 'loc') { dirty = true; return openLoc(LOCS[S.locs.length]); }
+  if (key.startsWith('own:')) { S.up.owned[key.slice(4)] = true; toast(`🔑 Lokalene på ${key.slice(4)} er nå dine. Ingen mer husleie der!`, 'good'); }
+  else if (key === 'lift') S.bays.push({ mech: null, car: null });
   else if (key === 'advisor') cur().advisor = true;
   else if (key === 'queue') cur().queueUp++;
   else if (key.startsWith('staff:')) { const k = key.slice(6); S.staff[k] = true; toast(`👋 ${STAFF[k].icon} Ny ${STAFF[k].n.toLowerCase()} er på plass!`, 'good'); }
@@ -830,7 +909,7 @@ function buy(key) {
   floatAt(document.querySelector(`[data-buy="${key}"]`), '−' + kr(it.cost), true);
   dirty = true;
 }
-function trainCost(m) { return m.lvl * 600; }
+function trainCost(m) { return m.lvl * 600 * (S.up.skole ? 0.5 : 1); }
 function train(idx) {
   const m = S.bays[idx].mech;
   if (!m || m.lvl >= 3 || S.money < trainCost(m)) return;
@@ -911,12 +990,18 @@ function render() {
   }).join('');
 
   const items = shopItems();
-  $('#shop').innerHTML = CATS.map((cat, ci) => `<div class="cat">${cat}</div>` + items.filter(it => it.cat === ci).map(it => `
-    <div class="item">
+  const canBuy = it => it.ok && S.money >= it.cost;
+  $('#shoptabs').innerHTML = CATS.map((cat, ci) => {
+    const n = items.filter(it => it.cat === ci && canBuy(it)).length;
+    return `<button class="btn stab ${ci === shopTab ? 'on' : ''}" data-stab="${ci}">${cat}${n ? `<span class="sn">${n}</span>` : ''}</button>`;
+  }).join('');
+  const list = items.filter(it => it.cat === shopTab).sort((a, b) => (a.own ? 1 : 0) - (b.own ? 1 : 0));
+  $('#shop').innerHTML = `<div class="cat">${CATS[shopTab]}</div>` + list.map(it => `
+    <div class="item ${it.own ? 'owned' : ''}">
       <div class="n">${it.n}${it.local && S.locs.length > 1 ? `<span class="loc">· ${cur().name}</span>` : ''}</div>
-      <button class="btn" data-buy="${it.key}" ${(!it.ok || S.money < it.cost) ? 'disabled' : ''} title="${!it.ok ? (it.own ? 'Kjøpt' : (it.why || 'Maks nivå')) : ''}">${it.ok ? kr(it.cost) : (it.own ? '✓' : '—')}</button>
-      <div class="d">${it.d}</div>
-    </div>`).join('')).join('');
+      <button class="btn" data-buy="${it.key}" ${canBuy(it) ? '' : 'disabled'} title="${!it.ok ? (it.own ? 'Kjøpt' : (it.why || 'Maks nivå')) : ''}">${it.ok ? kr(it.cost) : (it.own ? '✓' : it.why ? '🔒' : '—')}</button>
+      <div class="d">${!it.ok && !it.own && it.why ? `🔒 ${it.why} · ` : ''}${it.d}</div>
+    </div>`).join('');
   $('#hard').style.display = S.hard ? 'inline-block' : 'none';
   $('#tabs').style.display = S.locs.length > 1 ? 'flex' : 'none';
   $('#tabs').innerHTML = S.locs.length > 1 ? S.locs.map((L, i) =>
@@ -1015,6 +1100,7 @@ document.addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-buy]'); if (b && !b.disabled) return buy(b.dataset.buy);
   const t = e.target.closest('[data-train]'); if (t && !t.disabled) return train(+t.dataset.train);
   const l = e.target.closest('[data-loc]'); if (l) return switchLoc(+l.dataset.loc);
+  const st = e.target.closest('[data-stab]'); if (st) { shopTab = +st.dataset.stab; dirty = true; return; }
   const a = e.target.closest('[data-ask]'); if (a) return answerAsk(+a.dataset.ask, a.dataset.yes === '1');
   const s = e.target.closest('[data-speed]');
   if (s) { speed = +s.dataset.speed; document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === s)); }
