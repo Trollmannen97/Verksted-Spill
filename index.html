@@ -122,12 +122,28 @@ section h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppe
 .barlbl{display:flex;gap:4px;font-size:10px;color:var(--muted);margin-bottom:14px}
 .barlbl span{flex:1;text-align:center}
 .pos{color:var(--good)} .neg{color:var(--bad)}
+#missions{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;padding:12px 16px 0;max-width:1300px;margin:0 auto}
+.mission{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
+.mission .mt{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);display:flex;justify-content:space-between}
+.mission .mx{font-weight:600;font-size:13px;margin:2px 0}
+.mission .mr{font-size:12px;color:var(--muted);margin-top:4px}
+.mission .bar i{background:var(--warn)}
+.mission.ok{border-color:var(--good)} .mission.ok .bar i{background:var(--good)} .mission.ok .mr{color:var(--good);font-weight:600}
+.mission.fail{opacity:.6} .mission.fail .mr{color:var(--bad);font-weight:600}
+.ask{width:100%;background:var(--panel);border:1px solid var(--warn);border-radius:8px;padding:6px 8px;font-size:12px;margin-top:6px;animation:tin .2s ease-out}
+.askb{display:flex;gap:6px;margin-top:5px}
+.askb .btn{flex:1;padding:3px 6px;font-size:12px}
+.askb .btn.yes{background:var(--good);color:#fff;border-color:var(--good)}
+.ask .bar i{background:var(--warn)}
+.bankrow{display:flex;gap:8px;margin-bottom:10px}
+#modal .bankrow .btn{width:auto;flex:1;padding:8px 4px}
 </style>
 </head>
 <body>
 <header>
   <h1>🔧 Verkstedsjef</h1>
   <div class="stat"><small>Kasse</small><b id="money">0</b></div>
+  <div class="stat" id="debtStat" style="display:none" title="Lån i banken"><small>Gjeld</small><b id="debt" class="neg">0</b></div>
   <div class="stat" title="Dagens driftsresultat så langt, minus dagens faste kostnader (lønn, arbeidsgiveravgift, husleie) og pluss faste inntekter"><small>Resultat i dag</small><b id="pnl">0</b></div>
   <div class="stat"><small>Dag</small><b id="day">1</b><div class="clock"><i id="clock"></i></div></div>
   <div class="stat"><small>Omdømme</small><b class="stars" id="rep"></b></div>
@@ -136,6 +152,7 @@ section h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppe
   <span class="rush" id="rush">🛞 Dekksesong!</span>
   <span id="fx"></span>
   <div class="spacer"></div>
+  <button class="btn" id="bank" title="Bank (B)">🏦 Bank</button>
   <button class="btn" id="acct" title="Regnskap (R)">📊 Regnskap</button>
   <button class="btn" data-speed="0">⏸</button>
   <button class="btn on" data-speed="1">1×</button>
@@ -144,6 +161,7 @@ section h2{font-size:13px;margin:0 0 10px;color:var(--muted);text-transform:uppe
   <button class="btn" id="reset" title="Start på nytt">↺</button>
 </header>
 <nav id="tabs"></nav>
+<div id="missions"></div>
 <main>
   <section>
     <h2><span>Kø</span><span id="qcount">0/6</span></h2>
@@ -214,7 +232,9 @@ const qMax = (L = cur()) => 6 + 2 * L.queueUp;
 const newLoc = (name, mechName) => ({ name, bays: [{ mech: { name: mechName, lvl: 1 }, car: null }], queue: [], spawn: 2, advisor: false, queueUp: 0 });
 const allBays = () => S.locs.flatMap(L => L.bays);
 const where = L => S.locs.length > 1 ? ` [${L.name}]` : '';
-const newLed = () => ({ inc: {}, exp: {}, inv: {}, tax: 0 });
+const newLed = () => ({ inc: {}, exp: {}, inv: {}, fin: {}, tax: 0 });
+const newToday = () => ({ served: 0, lost: 0, jobs: {}, asksYes: 0 });
+const MAX_BAYS = 10;
 function attach(s) { // S.bays / S.queue peker alltid på lokasjonen du ser på (lagres ikke)
   Object.defineProperty(s, 'bays', { get() { return this.locs[this.cur].bays; }, configurable: true });
   Object.defineProperty(s, 'queue', { get() { return this.locs[this.cur].queue; }, set(v) { this.locs[this.cur].queue = v; }, configurable: true });
@@ -229,8 +249,9 @@ function fresh() {
           bilpleie: false, lade: 0, proff: false, firma: false, bruktbil: false },
     staff: {},
     hard: false,
-    served: 0, today: { served: 0, lost: 0 },
+    served: 0, today: newToday(),
     led: newLed(), hist: [],
+    life: 0, debt: 0, missions: [], longLvl: 0,
     done: {}, saleT: 30,
     fx: { blackout: 0, grumpy: 0, boost: 0, snow: 0 }, ev: 30,
   });
@@ -248,7 +269,9 @@ function load() {
       s.fx = { blackout: 0, grumpy: 0, boost: 0, snow: 0 }; s.ev = 30; s.saleT = 30;
       const f = fresh();
       s.up = Object.assign(f.up, s.up); s.hard = !!s.hard; s.done = s.done || {};
-      s.staff = s.staff || {}; s.led = newLed(); s.hist = s.hist || []; s.today = { served: 0, lost: 0 };
+      s.staff = s.staff || {}; s.led = newLed(); s.hist = s.hist || []; s.today = newToday();
+      s.life = s.life || 0; s.debt = s.debt || 0; s.longLvl = s.longLvl || 0;
+      s.missions = (s.missions || []).filter(m => m.long && !m.done); // ny dagsoppgave lages ved start
       return attach(s);
     }
   } catch (e) {}
@@ -257,7 +280,10 @@ function load() {
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
 // ---------- regnskap ----------
-function income(cat, a) { a = Math.round(a); S.money += a; S.led.inc[cat] = (S.led.inc[cat] || 0) + a; }
+function income(cat, a) { a = Math.round(a); S.money += a; S.life += a; S.led.inc[cat] = (S.led.inc[cat] || 0) + a; }
+function fin(cat, a) { a = Math.round(a); S.money += a; S.led.fin[cat] = (S.led.fin[cat] || 0) + a; }
+// Flere kunder jo mer du har tjent totalt (ned til 40 % av normal ventetid mellom biler)
+const growthF = () => Math.max(0.4, 1 / (1 + S.life / 40000));
 function expense(cat, a) { a = Math.round(a); S.money -= a; S.led.exp[cat] = (S.led.exp[cat] || 0) + a; }
 function invest(cat, a) { a = Math.round(a); S.money -= a; S.led.inv[cat] = (S.led.inv[cat] || 0) + a; }
 const taxRate = () => S.staff.regn ? 0.15 : 0.22;
@@ -284,6 +310,12 @@ function bookDayEnd() {
   if (S.up.proff) income('Delesalg Proff-senter', rnd(250, 550));
   if (S.up.firma) income('Firmabilavtale (fast)', 600);
   if (S.up.lade) income('Kundelading', 180 * S.up.lade);
+  if (S.debt > 0) {
+    expense('Renter på lån (1,5 %)', S.debt * LOAN_RATE);
+    const inst = installment();
+    S.debt -= inst; fin('Avdrag (automatisk)', -inst);
+    if (S.debt === 0) toast('🎉 Lånet er nedbetalt – du er gjeldfri!', 'good');
+  }
   const drift = sum(S.led.inc) - sum(S.led.exp);
   S.led.tax = drift > 0 ? Math.round(drift * taxRate()) : 0;
   S.money -= S.led.tax;
@@ -301,7 +333,49 @@ function ledgerHtml(led, live) {
     <tr><td>Skatt ${Math.round(taxRate() * 100)} %${live ? ' (estimat)' : ''}</td><td class="neg">−${kr(tax)}</td></tr>
     <tr class="tot"><td>Resultat etter skatt</td><td class="${drift - tax >= 0 ? 'pos' : 'neg'}">${kr(drift - tax)}</td></tr>
     ${inv ? `<tr><td>Investeringer <span class="note">(trekkes fra kassa, ikke resultatet)</span></td><td class="neg">−${kr(inv)}</td></tr>` : ''}
+    ${Object.entries(led.fin || {}).map(([k, v]) => `<tr><td>${k} <span class="note">(finansiering)</span></td><td class="${v >= 0 ? 'pos' : 'neg'}">${v >= 0 ? '+' : '−'}${kr(Math.abs(v))}</td></tr>`).join('')}
   </table>`;
+}
+
+// ---------- bank ----------
+const LOAN_RATE = 0.015;
+const installment = () => Math.min(S.debt, Math.max(500, Math.round(S.debt * 0.05)));
+const creditLimit = () => Math.min(250000, Math.round((10000 + 0.2 * S.life + 5000 * (S.locs.length - 1)) / 1000) * 1000);
+function borrow(a) {
+  if (S.debt + a > creditLimit()) return;
+  S.debt += a; fin('Låneopptak', a);
+  toast(`🏦 Lånte ${kr(a)}. Renter og avdrag trekkes hver kveld.`, 'good');
+}
+function repay(a) {
+  a = Math.min(a, S.debt, Math.floor(Math.max(0, S.money)));
+  if (a <= 0) return;
+  S.debt -= a; fin('Ekstra nedbetaling', -a);
+  toast(S.debt === 0 ? '🎉 Lånet er nedbetalt – du er gjeldfri!' : `🏦 Betalte ned ${kr(a)}.`, 'good');
+}
+let bankOpen = false;
+function openBank() {
+  if (modalOpen && !bankOpen) return;
+  const lim = creditLimit(), free = Math.max(0, lim - S.debt);
+  const loans = [5000, 15000, 40000, 100000].filter(a => a <= Math.max(5000, lim));
+  showModal(`<h3>🏦 Banken</h3>
+    <table>
+      <tr><td>Gjeld</td><td class="${S.debt ? 'neg' : ''}"><b>${kr(S.debt)}</b></td></tr>
+      <tr><td>Kredittramme</td><td>${kr(lim)}</td></tr>
+      <tr><td>Ledig kreditt</td><td>${kr(free)}</td></tr>
+      <tr><td>Rente per dag (1,5 %)</td><td>${kr(S.debt * LOAN_RATE)}</td></tr>
+      <tr><td>Fast avdrag per dag (5 %, min. 500 kr)</td><td>${kr(installment())}</td></tr>
+    </table>
+    <p class="note">Kredittrammen øker jo mer du har tjent totalt, og med flere lokasjoner. Lånet er ikke inntekt, men rentene er en kostnad i regnskapet. Banken trekker renter og avdrag hver kveld – også om kassa ikke har dekning.</p>
+    <h4>Ta opp lån</h4>
+    <div class="bankrow">${loans.map(a => `<button class="btn" data-borrow="${a}" ${S.debt + a > lim ? 'disabled' : ''}>+${kr(a)}</button>`).join('')}</div>
+    <h4>Betal ned</h4>
+    <div class="bankrow">${[5000, 15000].map(a => `<button class="btn alt" data-repay="${a}" ${!S.debt || S.money < Math.min(a, S.debt) ? 'disabled' : ''}>−${kr(Math.min(a, S.debt || a))}</button>`).join('')}
+      <button class="btn alt" data-repay="${S.debt}" ${!S.debt || S.money < S.debt ? 'disabled' : ''}>Alt (${kr(S.debt)})</button></div>
+    <button class="btn" id="mok">Lukk</button>`, true);
+  bankOpen = true;
+  $('#mbox').querySelectorAll('[data-borrow]').forEach(b => b.onclick = () => { borrow(+b.dataset.borrow); dirty = true; openBank(); });
+  $('#mbox').querySelectorAll('[data-repay]').forEach(b => b.onclick = () => { repay(+b.dataset.repay); dirty = true; openBank(); });
+  $('#mok').onclick = hideModal;
 }
 function openAccounts() {
   if (modalOpen) return;
@@ -338,6 +412,7 @@ function spawnCar(forceJob, vip, L = cur()) {
     id: nextId++, job: key, emoji: vip ? '🚘' : pick(CARS), hue: vip ? 0 : Math.floor(rnd(0, 360)),
     model: vip ? 'Veteranbil' : pick(MODELS), owner: fleet ? 'Firmabil' : pick(NAMES), vip: !!vip, fleet,
     work: j.work * rnd(0.8, 1.3), pay: rnd(...j.pay) * (vip ? 3 : 1), patience, maxP: patience, progress: 0,
+    willAsk: Math.random() < 0.3, extraPay: 0, extra: [],
   };
   L.queue.push(car);
   dirty = true;
@@ -348,7 +423,7 @@ function spawnInterval() {
   const dayF = Math.max(0.45, 1 - (S.day - 1) * 0.05);
   const ad = S.up.ad ? (S.staff.marked ? 0.5 : 0.7) : 1;
   return rnd(4, 8) * dayF / repF * (S.rush ? 0.7 : 1) * (S.fx.snow > 0 ? 0.45 : 1)
-    * (S.hard ? 0.75 : 1) * ad * (S.staff.marked ? 0.8 : 1);
+    * (S.hard ? 0.75 : 1) * ad * (S.staff.marked ? 0.8 : 1) * growthF();
 }
 function mechRate(m) { return LEVELS[m.lvl].speed * (1 + 0.2 * S.up.tools) * (S.fx.boost > 0 ? 1.5 : 1) * (S.staff.verksm ? 1.15 : 1); }
 const canWork = b => b.mech && !b.car && !(b.sick > 0);
@@ -374,6 +449,7 @@ function tick(dt) {
   if (S.saleT <= 0) { S.saleT = rnd(25, 45); if (S.staff.selger && S.up.bruktbil) carSale(); }
 
   milestones();
+  checkMissions(false);
   if (!S.hard && S.money >= HARD_AT) return goHard();
   const next = LOCS[S.locs.length];
   if (next && S.money >= next.at) return openLoc(next);
@@ -410,12 +486,20 @@ function tickLoc(L, dt) {
     }
     if (!b.car || !b.mech || S.fx.blackout > 0) return;
     if (b.car.stuck > 0) { b.car.stuck -= dt; if (b.car.stuck <= 0) { b.car.stuck = 0; dirty = true; } return; }
+    const ac = b.car;
+    if (ac.ask) {
+      ac.ask.t -= dt;
+      if (ac.ask.t <= 0) { ac.ask = null; up(-0.05); toast(`🤷 ${ac.owner} fikk ikke svar på spørsmålet sitt og ble irritert.${where(L)}`, 'bad'); dirty = true; }
+    } else if (ac.willAsk && !ac.asked && ac.progress / ac.work > 0.25) askExtra(L, ac);
     b.car.progress += dt * mechRate(b.mech) * (b.car.job === 'feil' && S.up.diag ? 2 : 1);
     if (b.car.progress >= b.car.work) {
-      const c = b.car, base = c.pay * payMult();
-      let total = base;
+      const c = b.car, base = c.pay * payMult(), extra = (c.extraPay || 0) * payMult();
+      if (c.ask) c.ask = null; // jobben ble ferdig før kunden fikk svar
+      let total = base + extra;
       income(`Verksted – ${JOBS[c.job].name}`, base);
-      expense('Deler (varekost)', base * partsRate());
+      if (extra) income('Tilleggsarbeid (kundeønsker)', extra);
+      expense('Deler (varekost)', total * partsRate());
+      S.today.jobs[c.job] = (S.today.jobs[c.job] || 0) + 1;
       if (S.up.vask) { income('Vask', 60); total += 60; }
       if (S.up.bilpleie && Math.random() < 0.15) { income('Bilpleie & polering', 350); total += 350; log(`✨ ${c.owner} kjøpte polering i tillegg.${where(L)}`); }
       S.served++; S.today.served++;
@@ -435,6 +519,83 @@ function tickLoc(L, dt) {
       }
     }
   }
+}
+
+// ---------- oppdrag ----------
+const unlockedJobs = () => Object.keys(JOBS).filter(k => !JOBS[k].need || S.up[JOBS[k].need]);
+const DAILY = [
+  { type: 'serve', make: d => { const t = Math.min(45, Math.round((4 + d) * Math.sqrt(S.locs.length))); return { text: `Fiks ${t} biler i dag`, target: t, reward: 120 * t }; },
+    prog: () => S.today.served },
+  { type: 'rev', make: d => { const t = Math.round((1500 + d * 500) * Math.sqrt(S.locs.length) / 100) * 100; return { text: `Få ${kr(t)} i driftsinntekter i dag`, target: t, reward: Math.round(t * 0.25 / 50) * 50 }; },
+    prog: () => sum(S.led.inc) - (S.led.inc['Oppdragsbonus'] || 0) },
+  { type: 'job', make: d => { const k = pick(unlockedJobs()), t = 3 + Math.floor(d / 3); return { text: `Fullfør ${t} × ${JOBS[k].icon} ${JOBS[k].name.toLowerCase()} i dag`, target: t, reward: 250 * t, job: k }; },
+    prog: m => S.today.jobs[m.job] || 0 },
+  { type: 'nolost', make: d => ({ text: 'Ingen kunder skal gi opp i dag (og minst 5 biler fikset)', target: 5, reward: 800 + d * 100 }),
+    prog: () => S.today.served, fail: () => S.today.lost > 0, atEnd: true },
+  { type: 'asks', make: () => ({ text: 'Si ja til 3 kundeønsker i dag', target: 3, reward: 900 }),
+    prog: () => S.today.asksYes },
+];
+const LONGP = {
+  mester: () => allBays().filter(b => b.mech && b.mech.lvl === 3).length,
+  bays: () => allBays().length,
+  staff: () => Object.keys(S.staff).length,
+  cash: () => Math.max(0, Math.round(S.money)),
+  served: () => S.served,
+};
+function newDaily() {
+  const t = pick(DAILY.filter(x => x.type !== 'asks' || S.day >= 2));
+  return Object.assign({ type: t.type }, t.make(S.day));
+}
+function makeLong() {
+  const l = S.longLvl, st = Math.min(6, 1 + l);
+  const opts = [
+    { type: 'mester', target: 1 + l, text: l ? `Ha ${1 + l} mestere samtidig` : 'Få din første mester på laget', reward: 1500 + 800 * l },
+    { type: 'bays', target: 3 + 2 * l, text: `Ha ${3 + 2 * l} løftebukker totalt`, reward: 1200 + 900 * l },
+    { type: 'staff', target: st, text: `Ha ${st} ansatt${st > 1 ? 'e' : ''} i kontor og ledelse`, reward: 1500 + 700 * l },
+    { type: 'cash', target: 5000 * (1 + l) * (1 + l), text: `Ha ${kr(5000 * (1 + l) * (1 + l))} i kassa`, reward: 1000 + 1000 * l },
+    { type: 'served', target: 25 * (1 + l), text: `Fiks ${25 * (1 + l)} biler totalt`, reward: 1000 + 800 * l },
+  ].filter(o => LONGP[o.type]() < o.target);
+  const o = pick(opts) || { type: 'served', target: S.served + 50, text: `Fiks ${S.served + 50} biler totalt`, reward: 3000 };
+  return Object.assign(o, { long: true });
+}
+function mProg(m) { return m.long ? LONGP[m.type]() : DAILY.find(x => x.type === m.type).prog(m); }
+function checkMissions(final) {
+  for (const m of S.missions) {
+    if (m.done || m.failed) continue;
+    const d = !m.long && DAILY.find(x => x.type === m.type);
+    if (d && d.fail && d.fail()) { m.failed = true; toast(`🎯 Oppdrag feilet: ${m.text}`, 'bad'); dirty = true; continue; }
+    if (d && d.atEnd && !final) continue;
+    if (mProg(m) >= m.target) {
+      m.done = true; income('Oppdragsbonus', m.reward); up(0.1);
+      S.done.missions = (S.done.missions || 0) + 1;
+      toast(`🎯 Oppdrag fullført: ${m.text}! +${kr(m.reward)}`, 'good');
+      floatAt($('#missions'), '+' + kr(m.reward)); dirty = true;
+    }
+  }
+  const i = S.missions.findIndex(m => m.long && m.done);
+  if (i >= 0 && !final) { S.longLvl++; S.missions[i] = makeLong(); dirty = true; }
+}
+
+// ---------- kundeønsker ----------
+const ASK_LINES = ['«Når dere først holder på – kan dere ta {j} også?»', '«Kona sa jeg måtte spørre om {j}…»', '«Det låter litt rart. Kan dere se på {j}?»', '«Jeg har litt tid. Ta gjerne {j} også!»'];
+function askExtra(L, c) {
+  c.asked = true;
+  const keys = Object.keys(JOBS).filter(k => k !== c.job && k !== 'lakk' && k !== 'dekk' && (!JOBS[k].need || S.up[JOBS[k].need]));
+  if (!keys.length) return;
+  const k = pick(keys), j = JOBS[k];
+  const ask = { job: k, work: j.work * rnd(0.5, 0.8), pay: rnd(...j.pay) * 0.8, t: 10, line: pick(ASK_LINES).replace('{j}', j.name.toLowerCase()) };
+  if (L.advisor) { acceptAsk(c, ask); log(`🧑‍🔧 Servicerådgiveren solgte inn ${j.name.toLowerCase()} til ${c.owner}.${where(L)}`); return; }
+  c.ask = ask; dirty = true;
+}
+function acceptAsk(c, a) {
+  c.work += a.work; c.extraPay = (c.extraPay || 0) + a.pay; c.extra = (c.extra || []).concat(a.job);
+  c.ask = null; S.today.asksYes++; up(0.03); dirty = true;
+}
+function answerAsk(idx, yes) {
+  const b = S.bays[idx]; if (!b || !b.car || !b.car.ask) return;
+  const c = b.car, a = c.ask;
+  if (yes) { acceptAsk(c, a); floatAt(document.querySelector(`[data-bay="${idx}"]`), `+${kr(a.pay * payMult())}`); }
+  else { c.ask = null; dirty = true; log(`🙅 ${c.owner} fikk nei til ${JOBS[a.job].name.toLowerCase()}. Bilen blir ferdig fortere.`); }
 }
 
 function carSale() {
@@ -580,6 +741,7 @@ function choice(title, text, opts) {
 }
 
 function endDay() {
+  checkMissions(true);
   bookDayEnd();
   S.up.ad = false;
   const led = S.led, inc = sum(led.inc), exp = sum(led.exp), net = inc - exp - led.tax;
@@ -591,14 +753,18 @@ function endDay() {
     <h3>${bankrupt ? '💸 Konkurs!' : `Dag ${S.day} ferdig`}</h3>
     <p>🚗 ${t.served} biler fikset · 😠 ${t.lost} kunder dro</p>
     ${ledgerHtml(led, false)}
-    <table><tr><td><b>Kasse</b></td><td class="${S.money >= 0 ? '' : 'neg'}"><b>${kr(S.money)}</b></td></tr></table>
+    <table><tr><td><b>Kasse</b></td><td class="${S.money >= 0 ? '' : 'neg'}"><b>${kr(S.money)}</b></td></tr>
+    ${S.debt ? `<tr><td>Gjeld i banken</td><td class="neg">${kr(S.debt)}</td></tr>` : ''}</table>
     ${bankrupt ? '<p>Banken har stengt kontoen. Du klarte deg i ' + S.day + ' dager.</p>' : ''}
     <button class="btn" id="mok">${bankrupt ? 'Start på nytt' : 'Neste dag →'}</button>`, true);
   $('#mok').onclick = () => {
     hideModal();
     if (bankrupt) { S = fresh(); }
     else {
-      S.day++; S.time = 0; S.today = { served: 0, lost: 0 }; S.led = newLed();
+      S.day++; S.time = 0; S.today = newToday(); S.led = newLed();
+      const lm = S.missions.find(m => m.long);
+      if (lm && lm.done) S.longLvl++;
+      S.missions = [newDaily(), lm && !lm.done ? lm : makeLong()];
       S.rush = S.day > 2 && Math.random() < 0.22;
       if (S.rush) toast('🛞 Dekksesong! Alle vil skifte dekk i dag.', 'good');
     }
@@ -613,7 +779,7 @@ const LEVELED = ['tools', 'coffee', 'hotel', 'lade'];
 function shopItems() {
   const freeBay = S.bays.some(b => !b.mech), u = S.up, L = cur(), wm = wageMult();
   const items = [
-    { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${S.bays.length}/6)`, cost: Math.round(600 * Math.pow(1.6, S.bays.length - 1)), ok: S.bays.length < 6 },
+    { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${S.bays.length}/${MAX_BAYS})`, cost: Math.round(600 * Math.pow(1.5, S.bays.length - 1)), ok: S.bays.length < MAX_BAYS },
     { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 % fart for alle (nivå ${u.tools}/5)`, cost: 400 * Math.pow(2, u.tools), ok: u.tools < 5 },
     { cat: 0, key: 'diag', n: 'Diagnoseverktøy', d: 'Feilsøking går dobbelt så fort', cost: 900, ok: !u.diag },
     { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 30 % → 25 %', cost: 1300, ok: !u.lager },
@@ -681,7 +847,10 @@ const GOALS = [
   ['k10', '10 000 kr i kassa 💰', () => S.money >= 10000],
   ['k50', '50 000 kr – tid for julebord? 🎄', () => S.money >= 50000],
   ['five', '5 stjerner! Kundene elsker deg. ⭐', () => S.rep >= 4.95],
-  ['full', 'Fullt verksted: 6 løftebukker!', () => S.locs.some(L => L.bays.length >= 6)],
+  ['six', '6 løftebukker – nå begynner det å ligne noe!', () => S.locs.some(L => L.bays.length >= 6)],
+  ['full', 'Fullt verksted: 10 løftebukker! 🏭', () => S.locs.some(L => L.bays.length >= MAX_BAYS)],
+  ['m5', '5 oppdrag fullført 🎯', () => (S.done.missions || 0) >= 5],
+  ['m20', '20 oppdrag fullført – konsernets favoritt 🏅', () => (S.done.missions || 0) >= 20],
   ['master', 'Første mester på laget 🎓', () => allBays().some(b => b.mech && b.mech.lvl === 3)],
   ['office', 'Første kontoransatt – nå er du en ordentlig bedrift 🗂️', () => Object.keys(S.staff).length >= 1],
   ['boss', 'Hele ledergruppa på plass 👔', () => Object.keys(STAFF).every(k => S.staff[k])],
@@ -701,6 +870,15 @@ function stars(r) {
   return s;
 }
 function render() {
+  if (!S.missions.some(m => !m.long)) S.missions.unshift(newDaily());
+  if (!S.missions.some(m => m.long)) S.missions.push(makeLong());
+  $('#missions').innerHTML = S.missions.map((m, i) => `
+    <div class="mission ${m.done ? 'ok' : ''} ${m.failed ? 'fail' : ''}">
+      <div class="mt"><span>${m.long ? '🏁 Langsiktig oppdrag' : '🎯 Dagens oppdrag'}</span><span id="mc-${i}"></span></div>
+      <div class="mx">${m.text}</div>
+      <div class="bar"><i id="mp-${i}"></i></div>
+      <div class="mr">${m.done ? '✓ Fullført – ' + kr(m.reward) + ' utbetalt' : m.failed ? '✗ Feilet – nytt oppdrag i morgen' : 'Belønning: ' + kr(m.reward) + ' + omdømme'}</div>
+    </div>`).join('');
   $('#queue').innerHTML = S.queue.length ? S.queue.map(c => `
     <div class="car ${c.vip ? 'vip' : ''} ${c.fleet ? 'fleet' : ''}" data-qid="${c.id}" title="Klikk for å kjøre inn">
       <div class="ico" style="filter:hue-rotate(${c.hue}deg)">${c.emoji}</div>
@@ -723,9 +901,12 @@ function render() {
           : '<div class="idle">Ingen mekaniker – ansett i butikken</div>'}
       <div class="lift">${c ? `
         <div class="big ${m && !(c.stuck > 0) ? 'working' : ''}" style="filter:hue-rotate(${c.hue}deg)">${c.emoji}</div>
-        <div class="job">${c.vip ? '⭐ ' : ''}${c.fleet ? '🏢 ' : ''}${JOBS[c.job].icon} ${JOBS[c.job].name} · ${c.owner}</div>
+        <div class="job">${c.vip ? '⭐ ' : ''}${c.fleet ? '🏢 ' : ''}${JOBS[c.job].icon} ${JOBS[c.job].name}${(c.extra || []).map(k => ' + ' + JOBS[k].icon).join('')} · ${c.owner}</div>
         ${c.stuck > 0 ? '<div class="stuck">⏳ Venter på deler</div>' : ''}
-        <div class="bar"><i id="wb-${i}"></i></div>` : `<div class="idle">${m ? 'Ledig' : ''}</div>`}
+        <div class="bar"><i id="wb-${i}"></i></div>
+        ${c.ask ? `<div class="ask">💬 ${c.ask.line}<br><b>+${kr(c.ask.pay * payMult())}</b> · ca. +${Math.round(c.ask.work / mechRate(m))} sek arbeid
+          <div class="askb"><button class="btn yes" data-ask="${i}" data-yes="1">✅ Ja</button><button class="btn" data-ask="${i}" data-yes="0">Nei takk</button></div>
+          <div class="bar"><i id="ab-${i}"></i></div></div>` : ''}` : `<div class="idle">${m ? 'Ledig' : ''}</div>`}
       </div></div>`;
   }).join('');
 
@@ -753,6 +934,8 @@ function shopKey() { // tegn butikken på nytt når noe blir/ikke blir råd til
 function update() {
   $('#money').textContent = kr(S.money);
   $('#money').style.color = S.money < 0 ? 'var(--bad)' : '';
+  $('#debtStat').style.display = S.debt > 0 ? '' : 'none';
+  $('#debt').textContent = kr(S.debt);
   const pnl = sum(S.led.inc) - sum(S.led.exp) - fixedCosts() + fixedIncome();
   $('#pnl').textContent = (pnl >= 0 ? '+' : '') + kr(pnl);
   $('#pnl').style.color = pnl >= 0 ? 'var(--good)' : 'var(--bad)';
@@ -767,13 +950,15 @@ function update() {
   if (f.boost > 0) fx.push(`🚀 Turbo ${Math.ceil(f.boost)}s`);
   if (f.snow > 0) fx.push(`❄️ Snøfall ${Math.ceil(f.snow)}s`);
   if (S.up.ad) fx.push('📻 Reklame');
+  const g = 1 / growthF();
+  if (g >= 1.05) fx.push(`📈 Kunder ×${g.toFixed(1).replace('.', ',')}`);
   const fxHtml = fx.map(t => `<span class="chip">${t}</span>`).join('');
   if ($('#fx').innerHTML !== fxHtml) $('#fx').innerHTML = fxHtml;
   $('#bays').classList.toggle('dark', f.blackout > 0);
   if (S.locs.length > 1) S.locs.forEach((L, i) => {
     const el = document.getElementById('tab-' + i); if (!el) return;
     el.querySelector('.cnt').textContent = `${L.queue.length} i kø`;
-    el.classList.toggle('alert', i !== S.cur && L.queue.some(c => c.patience / c.maxP < 0.35));
+    el.classList.toggle('alert', i !== S.cur && (L.queue.some(c => c.patience / c.maxP < 0.35) || L.bays.some(b => b.car && b.car.ask)));
   });
   for (const c of S.queue) {
     const el = document.getElementById('pb-' + c.id); if (!el) continue;
@@ -784,6 +969,16 @@ function update() {
   S.bays.forEach((b, i) => {
     const el = document.getElementById('wb-' + i);
     if (el && b.car) el.style.width = Math.min(100, b.car.progress / b.car.work * 100) + '%';
+    const ab = document.getElementById('ab-' + i);
+    if (ab && b.car && b.car.ask) ab.style.width = (b.car.ask.t / 10 * 100) + '%';
+  });
+  S.missions.forEach((m, i) => {
+    const el = document.getElementById('mp-' + i), tx = document.getElementById('mc-' + i);
+    if (!el) return;
+    const p = m.done ? m.target : mProg(m);
+    el.style.width = Math.min(100, p / m.target * 100) + '%';
+    const f = v => ['rev', 'cash'].includes(m.type) ? kr(v) : Math.floor(v);
+    tx.textContent = `${f(Math.min(p, m.target))} / ${f(m.target)}`;
   });
 }
 
@@ -812,7 +1007,7 @@ function log(msg) {
 }
 let modalOpen = false;
 function showModal(html, wide) { $('#mbox').innerHTML = html; $('#mbox').classList.toggle('wide', !!wide); $('#modal').style.display = 'flex'; modalOpen = true; }
-function hideModal() { $('#modal').style.display = 'none'; modalOpen = false; }
+function hideModal() { $('#modal').style.display = 'none'; modalOpen = false; bankOpen = false; }
 
 // ---------- input ----------
 document.addEventListener('pointerdown', e => {
@@ -820,10 +1015,12 @@ document.addEventListener('pointerdown', e => {
   const b = e.target.closest('[data-buy]'); if (b && !b.disabled) return buy(b.dataset.buy);
   const t = e.target.closest('[data-train]'); if (t && !t.disabled) return train(+t.dataset.train);
   const l = e.target.closest('[data-loc]'); if (l) return switchLoc(+l.dataset.loc);
+  const a = e.target.closest('[data-ask]'); if (a) return answerAsk(+a.dataset.ask, a.dataset.yes === '1');
   const s = e.target.closest('[data-speed]');
   if (s) { speed = +s.dataset.speed; document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === s)); }
 });
 $('#acct').onclick = openAccounts;
+$('#bank').onclick = openBank;
 $('#reset').onclick = () => {
   showModal(`<h3>Starte på nytt?</h3><p>All fremgang slettes.</p><button class="btn" id="mok">Ja, start på nytt</button><p></p><button class="btn alt" id="mno">Avbryt</button>`);
   $('#mok').onclick = () => { S = fresh(); save(); hideModal(); dirty = true; $('#log').innerHTML = ''; };
@@ -832,6 +1029,7 @@ $('#reset').onclick = () => {
 function switchLoc(i) { if (i >= 0 && i < S.locs.length && i !== S.cur) { S.cur = i; dirty = true; } }
 document.addEventListener('keydown', e => {
   if (/^[1-9]$/.test(e.key) && !modalOpen) switchLoc(+e.key - 1);
+  if (e.key === 'b' || e.key === 'B') { if (bankOpen) hideModal(); else openBank(); }
   if (e.key === 'r' || e.key === 'R') { if (modalOpen && $('#mbox h3') && $('#mbox h3').textContent.includes('Regnskap')) hideModal(); else openAccounts(); }
   if (e.key === ' ') { e.preventDefault(); document.querySelector(`[data-speed="${speed ? 0 : 1}"]`).dispatchEvent(new Event('pointerdown', { bubbles: true })); }
 });
@@ -850,12 +1048,13 @@ render();
 if (S.day === 1 && S.served === 0) {
   showModal(`<h3>Velkommen, verkstedsjef! 🔧</h3>
     <p>Du har overtatt et lite verksted med én løftebukk og lærlingen Ola.</p>
-    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>🔩 Hver jobb koster deler (30 % av prisen).<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie og 22 % skatt av overskuddet.<br>📊 Følg med på regnskapet (R). Gå ikke under −1 000 kr!</p>
+    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>🔩 Hver jobb koster deler (30 % av prisen).<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie og 22 % skatt av overskuddet.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
     <p class="note">Mellomrom = pause. Spillet lagres automatisk etter hver dag.</p>
     <button class="btn" id="mok">Åpne verkstedet</button>`);
   $('#mok').onclick = hideModal;
 }
-requestAnimationFrame(frame);})();
+requestAnimationFrame(frame);
+})();
 </script>
 </body>
 </html>
