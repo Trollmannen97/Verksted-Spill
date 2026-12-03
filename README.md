@@ -2,7 +2,7 @@
 
 Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar imot biler, ansetter folk og prøver å holde både kundene og regnskapet fornøyd.
 
-**▶️ Spill her:** _(lim inn GitHub Pages-lenken her)_
+**▶️ Spill her:** https://trollmannen97.github.io/Verksted-Spill/
 
 ## Slik spiller du
 - Klikk på biler i køen for å kjøre dem inn på en ledig løftebukk.
