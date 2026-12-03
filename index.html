@@ -196,6 +196,8 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const kr = n => Math.round(n).toLocaleString('nb-NO') + ' kr';
 const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+// Egenkapital = kasse minus gjeld. Brukes til terskler og mål, så lånte penger ikke teller som opptjent.
+const equity = () => S.money - S.debt;
 
 const JOBS = {
   service: { name: 'Service',       icon: '🔧', work: 8,  pay: [180, 260], w: 5 },
@@ -534,9 +536,9 @@ function tick(dt) {
 
   milestones();
   checkMissions(false);
-  if (!S.hard && S.money >= HARD_AT) return goHard();
+  if (!S.hard && equity() >= HARD_AT) return goHard();
   const next = LOCS[S.locs.length];
-  if (next && next.at && S.money >= next.at) return openLoc(next);
+  if (next && next.at && equity() >= next.at) return openLoc(next);
   if (S.time >= DAY_LEN) return endDay();
   S.ev -= dt;
   if (S.ev <= 0) {
@@ -626,7 +628,7 @@ const LONGP = {
   mester: () => allBays().filter(b => b.mech && b.mech.lvl === 3).length,
   bays: () => allBays().length,
   staff: () => Object.keys(S.staff).length,
-  cash: () => Math.max(0, Math.round(S.money)),
+  cash: () => Math.max(0, Math.round(equity())),
   served: () => S.served,
 };
 function newDaily() {
@@ -639,7 +641,7 @@ function makeLong() {
     { type: 'mester', target: 1 + l, text: l ? `Ha ${1 + l} mestere samtidig` : 'Få din første mester på laget', reward: 1500 + 800 * l },
     { type: 'bays', target: 3 + 2 * l, text: `Ha ${3 + 2 * l} løftebukker totalt`, reward: 1200 + 900 * l },
     { type: 'staff', target: st, text: `Ha ${st} ansatt${st > 1 ? 'e' : ''} i kontor og ledelse`, reward: 1500 + 700 * l },
-    { type: 'cash', target: 5000 * (1 + l) * (1 + l), text: `Ha ${kr(5000 * (1 + l) * (1 + l))} i kassa`, reward: 1000 + 1000 * l },
+    { type: 'cash', target: 5000 * (1 + l) * (1 + l), text: `Ha ${kr(5000 * (1 + l) * (1 + l))} i egenkapital (kasse minus gjeld)`, reward: 1000 + 1000 * l },
     { type: 'served', target: 25 * (1 + l), text: `Fiks ${25 * (1 + l)} biler totalt`, reward: 1000 + 800 * l },
   ].filter(o => LONGP[o.type]() < o.target);
   const o = pick(opts) || { type: 'served', target: S.served + 50, text: `Fiks ${S.served + 50} biler totalt`, reward: 3000 };
@@ -702,7 +704,7 @@ function carSale() {
 function goHard() {
   S.hard = true; dirty = true; save();
   showModal(`<h3>🔥 Storverksted!</h3>
-    <p>Du har passert ${kr(HARD_AT)} i kassa. Ryktet har spredt seg, og nå kommer de store kundene – men alt blir tøffere:</p>
+    <p>Du har passert ${kr(HARD_AT)} i egenkapital. Ryktet har spredt seg, og nå kommer de store kundene – men alt blir tøffere:</p>
     <ul>
       <li>⏳ Kundene er kravstore: 30 % kortere tålmodighet</li>
       <li>🚗 25 % flere biler i køen</li>
@@ -722,7 +724,7 @@ function openLoc(def) {
   S.locs.push(L); dirty = true; save();
   const n = S.locs.length;
   showModal(`<h3>📍 Ny lokasjon: ${def.name}!</h3>
-    <p>${def.at ? `Kassa har passert ${kr(def.at)}, og konsernet har kjøpt et verksted til.` : `Du har kjøpt et nytt verksted for ${kr(def.price)}.`} Nå driver du ${n} steder samtidig:</p>
+    <p>${def.at ? `Egenkapitalen har passert ${kr(def.at)}, og konsernet har kjøpt et verksted til.` : `Du har kjøpt et nytt verksted for ${kr(def.price)}.`} Nå driver du ${n} steder samtidig:</p>
     <ul>
       <li>🔀 Alle verkstedene går hele tiden – også det du ikke ser på. Bytt med fanene eller tastene 1–${n}.</li>
       <li>🔴 Fanen blinker rødt når kunder på det andre stedet holder på å gi opp.</li>
@@ -738,6 +740,12 @@ function openLoc(def) {
 
 // ---------- tilfeldige hendelser ----------
 const up = (d) => { S.rep = Math.max(0, Math.min(5, S.rep + d)); };
+// Sett en påbegynt bil tilbake først i køen. Er køen full, henter kunden bilen og drar.
+function requeue(L, car) {
+  if (L.queue.length < qMax(L)) { car.patience = car.maxP; L.queue.unshift(car); return true; }
+  log(`🚗 Køen var full, så ${car.owner} hentet bilen og kjørte til et annet verksted.${where(L)}`);
+  return false;
+}
 const sickTime = () => S.staff.verksm ? 10 : 20;
 const EVENTS = [
   { w: 3, bad: true, ok: () => true, run() {
@@ -751,8 +759,8 @@ const EVENTS = [
     const b = pick(L.bays.filter(b => b.mech && !(b.sick > 0)));
     if (S.up.hytte && Math.random() < 0.6) return toast(`🏔️ ${b.mech.name} kjente en forkjølelse komme, men helgen på firmahytta ga ny energi.${where(L)}`, 'good');
     b.sick = sickTime();
-    if (b.car) { b.car.patience = b.car.maxP; L.queue.unshift(b.car); b.car = null; }
-    toast(`🤒 ${b.mech.name} ble dårlig og må hvile i ${sickTime()} sek. Bilen ble satt tilbake i køen.${where(L)}`, 'bad'); } },
+    const had = b.car, back = had && requeue(L, had); b.car = null;
+    toast(`🤒 ${b.mech.name} ble dårlig og må hvile i ${sickTime()} sek.${had ? (back ? ' Bilen ble satt tilbake i køen.' : ' Køen var full, så kunden dro.') : ''}${where(L)}`, 'bad'); } },
   { w: 2, bad: true, ok: () => S.locs.some(L => L.queue.length > 0), run() {
     S.fx.grumpy = 20; toast('☕ Kaffemaskinen streiker! Kundene blir dobbelt så fort sure i 20 sek.', 'bad'); } },
   { w: 1, bad: true, ok: () => S.day >= 4, run() {
@@ -806,20 +814,21 @@ const EVENTS = [
       { label: 'Gi en bonus (400 kr)', fn() { expense('Bonus', 400); S.fx.boost = 20; toast(`😊 ${m.name} blir, og hele kjeden jobber ekstra hardt en stund.`, 'good'); } },
       { label: '«Lykke til der borte»', fn() {
         const b = L.bays.find(b => b.mech === m);
-        if (b && Math.random() < (S.up.hytte ? 0.1 : 0.4)) { if (b.car) { b.car.patience = b.car.maxP; L.queue.unshift(b.car); } b.mech = null; b.car = null; b.sick = 0; toast(`👋 ${m.name} sa opp på dagen. Løftebukken står uten mekaniker.${where(L)}`, 'bad'); }
+        if (b && Math.random() < (S.up.hytte ? 0.1 : 0.4)) { if (b.car) requeue(L, b.car); b.mech = null; b.car = null; b.sick = 0; toast(`👋 ${m.name} sa opp på dagen. Løftebukken står uten mekaniker.${where(L)}`, 'bad'); }
         else toast(`🤷 ${m.name} ble likevel. Det var visst bløff.`); } },
     ]); } },
 ];
 function randomEvent() {
-  const pool = [];
-  const L = pick(S.locs);
+  const L = pick(S.locs), pool = [];
+  let total = 0;
   for (const e of EVENTS) {
     if (!e.ok(L)) continue;
     let w = e.w;
     if (e.bad) w *= (S.hard ? 2 : 1) * (S.staff.leder ? 0.5 : 1);
-    for (let i = 0; i < Math.round(w); i++) pool.push(e);
+    pool.push([e, w]); total += w; // desimalvekter, så halvering virker også på sjeldne hendelser
   }
-  if (pool.length) pick(pool).run(L);
+  let r = Math.random() * total;
+  for (const [e, w] of pool) if ((r -= w) < 0) { e.run(L); break; }
   dirty = true;
 }
 function choice(title, text, opts) {
@@ -845,20 +854,23 @@ function endDay() {
     ${S.debt ? `<tr><td>Gjeld i banken</td><td class="neg">${kr(S.debt)}</td></tr>` : ''}</table>
     ${bankrupt ? '<p>Banken har stengt kontoen. Du klarte deg i ' + S.day + ' dager.</p>' : ''}
     <button class="btn" id="mok">${bankrupt ? 'Start på nytt' : 'Neste dag →'}</button>`, true);
+  // Gå videre til neste dag FØR vi lagrer, så en omlasting mens oppgjøret vises
+  // ikke spiller samme dag om igjen (med kostnadene allerede trukket).
+  if (bankrupt) { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} } // ingen vei utenom konkursen
+  else { nextDay(); save(); }
   $('#mok').onclick = () => {
     hideModal();
-    if (bankrupt) { S = fresh(); }
-    else {
-      S.day++; S.time = 0; S.today = newToday(); S.led = newLed();
-      const lm = S.missions.find(m => m.long);
-      if (lm && lm.done) S.longLvl++;
-      S.missions = [newDaily(), lm && !lm.done ? lm : makeLong()];
-      S.rush = S.day > 2 && Math.random() < 0.22;
-      if (S.rush) toast('🛞 Dekksesong! Alle vil skifte dekk i dag.', 'good');
-    }
-    save(); dirty = true;
+    if (bankrupt) { S = fresh(); save(); $('#log').innerHTML = ''; }
+    else if (S.rush) toast('🛞 Dekksesong! Alle vil skifte dekk i dag.', 'good');
+    dirty = true;
   };
-  save();
+}
+function nextDay() {
+  S.day++; S.time = 0; S.today = newToday(); S.led = newLed();
+  const lm = S.missions.find(m => m.long);
+  if (lm && lm.done) S.longLvl++;
+  S.missions = [newDaily(), lm && !lm.done ? lm : makeLong()];
+  S.rush = S.day > 2 && Math.random() < 0.22;
 }
 
 // ---------- butikk ----------
@@ -924,7 +936,7 @@ function shopItems() {
   // 📍 Ekspansjon: kjøp nye steder og egne lokaler
   const nextI = S.locs.length, next = LOCS[nextI];
   if (next && next.price) items.push({ cat: 8, key: 'loc', n: `🏗️ Kjøp verksted på ${next.name}`, d: `Nytt sted med én løftebukk og en lærling · husleie ${kr(next.rent)}/dag`, cost: next.price, ok: true });
-  else if (next) items.push({ cat: 8, key: 'loc', n: `🏗️ Verksted på ${next.name}`, d: `Åpner automatisk når kassa når ${kr(next.at)}`, cost: 0, ok: false, own: false, why: 'Åpner automatisk' });
+  else if (next) items.push({ cat: 8, key: 'loc', n: `🏗️ Verksted på ${next.name}`, d: `Åpner automatisk når egenkapitalen (kasse minus gjeld) når ${kr(next.at)}`, cost: 0, ok: false, own: false, why: 'Åpner automatisk' });
   else items.push({ cat: 8, key: 'loc', n: '🏗️ Alle lokasjoner er åpnet', d: 'Du eier hele kjeden!', cost: 0, ok: false, own: true });
   if (S.hard) items.push({ cat: 8, key: 'ownHQ', n: '🔑 Kjøp hovedlokalet', d: 'Slipp storverksted-husleien på 500 kr per dag', cost: 40000, ok: !u.ownHQ, own: u.ownHQ });
   S.locs.slice(1).forEach((Lc, i) => {
@@ -974,8 +986,8 @@ const GOALS = [
   ['first', 'Første bil fikset! 🎉', () => S.served >= 1],
   ['ten', '10 biler fikset – ryktet sprer seg.', () => S.served >= 10],
   ['fifty', '50 biler! Du er et etablert verksted.', () => S.served >= 50],
-  ['k10', '10 000 kr i kassa 💰', () => S.money >= 10000],
-  ['k50', '50 000 kr – tid for julebord? 🎄', () => S.money >= 50000],
+  ['k10', '10 000 kr i egenkapital 💰', () => equity() >= 10000],
+  ['k50', '50 000 kr – tid for julebord? 🎄', () => equity() >= 50000],
   ['five', '5 stjerner! Kundene elsker deg. ⭐', () => S.rep >= 4.95],
   ['six', '6 løftebukker – nå begynner det å ligne noe!', () => S.locs.some(L => L.bays.length >= 6)],
   ['full', 'Fullt verksted: 10 løftebukker! 🏭', () => S.locs.some(L => L.bays.length >= MAX_BAYS)],
@@ -986,7 +998,7 @@ const GOALS = [
   ['boss', 'Hele ledergruppa på plass 👔', () => Object.keys(STAFF).every(k => S.staff[k])],
   ['sale', 'Første bruktbil solgt 🤝', () => S.done.sold >= 1],
   ['chain', 'Du er nå en kjede! 📍', () => S.locs.length >= 2],
-  ['k100', '100 000 kr – konsernsjefen ringer 📞', () => S.money >= 100000],
+  ['k100', '100 000 kr – konsernsjefen ringer 📞', () => equity() >= 100000],
 ];
 function milestones() {
   for (const [k, msg, test] of GOALS) if (!S.done[k] && test()) { S.done[k] = 1; toast('🏆 ' + msg, 'good'); }
@@ -1146,16 +1158,34 @@ function showModal(html, wide) { $('#mbox').innerHTML = html; $('#mbox').classLi
 function hideModal() { $('#modal').style.display = 'none'; modalOpen = false; bankOpen = false; }
 
 // ---------- input ----------
+function setSpeed(v) { speed = v; document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', +x.dataset.speed === v)); }
+function act(target) {
+  const q = target.closest('[data-qid]'); if (q && speed) return assign(+q.dataset.qid);
+  const b = target.closest('[data-buy]'); if (b && !b.disabled) return buy(b.dataset.buy);
+  const t = target.closest('[data-train]'); if (t && !t.disabled) return train(+t.dataset.train);
+  const l = target.closest('[data-loc]'); if (l) return switchLoc(+l.dataset.loc);
+  const st = target.closest('[data-stab]'); if (st) { shopTab = +st.dataset.stab; dirty = true; return; }
+  const a = target.closest('[data-ask]'); if (a) return answerAsk(+a.dataset.ask, a.dataset.yes === '1');
+  const s = target.closest('[data-speed]'); if (s) setSpeed(+s.dataset.speed);
+}
+// Hvilken handling et element utløser. Sammenlignes ved trykk og slipp i stedet for selve
+// elementet, fordi render() bytter ut DOM-en mens man holder inne.
+const ACT_SEL = '[data-qid],[data-buy],[data-train],[data-loc],[data-stab],[data-ask],[data-speed]';
+const actKey = el => { const a = el && el.closest && el.closest(ACT_SEL); return a ? JSON.stringify(a.dataset) : ''; };
+let press = null;
 document.addEventListener('pointerdown', e => {
-  const q = e.target.closest('[data-qid]'); if (q && speed) return assign(+q.dataset.qid);
-  const b = e.target.closest('[data-buy]'); if (b && !b.disabled) return buy(b.dataset.buy);
-  const t = e.target.closest('[data-train]'); if (t && !t.disabled) return train(+t.dataset.train);
-  const l = e.target.closest('[data-loc]'); if (l) return switchLoc(+l.dataset.loc);
-  const st = e.target.closest('[data-stab]'); if (st) { shopTab = +st.dataset.stab; dirty = true; return; }
-  const a = e.target.closest('[data-ask]'); if (a) return answerAsk(+a.dataset.ask, a.dataset.yes === '1');
-  const s = e.target.closest('[data-speed]');
-  if (s) { speed = +s.dataset.speed; document.querySelectorAll('[data-speed]').forEach(x => x.classList.toggle('on', x === s)); }
+  press = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, key: actKey(e.target) } : null;
 });
+// Slipp = handling, men bare hvis fingeren/musa ikke flyttet seg (scroll på mobil kjøper ikke ting)
+document.addEventListener('pointerup', e => {
+  const p = press; press = null;
+  if (!p || !p.key || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY);
+  if (actKey(el) === p.key) act(el);
+});
+document.addEventListener('pointercancel', () => { press = null; }); // nettleseren tok over (scroll)
+// Tastatur: Enter på en fokusert knapp gir et click med detail 0
+document.addEventListener('click', e => { if (e.detail === 0) act(e.target); });
 $('#acct').onclick = openAccounts;
 $('#bank').onclick = openBank;
 $('#reset').onclick = () => {
@@ -1168,7 +1198,7 @@ document.addEventListener('keydown', e => {
   if (/^[1-9]$/.test(e.key) && !modalOpen) switchLoc(+e.key - 1);
   if (e.key === 'b' || e.key === 'B') { if (bankOpen) hideModal(); else openBank(); }
   if (e.key === 'r' || e.key === 'R') { if (modalOpen && $('#mbox h3') && $('#mbox h3').textContent.includes('Regnskap')) hideModal(); else openAccounts(); }
-  if (e.key === ' ') { e.preventDefault(); document.querySelector(`[data-speed="${speed ? 0 : 1}"]`).dispatchEvent(new Event('pointerdown', { bubbles: true })); }
+  if (e.key === ' ') { e.preventDefault(); if (!modalOpen) setSpeed(speed ? 0 : 1); }
 });
 
 // ---------- løkke ----------

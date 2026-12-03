@@ -13,8 +13,8 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 
 ## Underveis
 - 🎲 Tilfeldige hendelser: strømbrudd, influencere, VIP-kunder, bokettersyn og mer.
-- 🔥 Ved 10 000 kr blir du storverksted, og alt blir tøffere.
-- 📍 Ved 30 000 kr åpner du en ny lokasjon, og begge stedene må driftes samtidig.
+- 🔥 Ved 10 000 kr i egenkapital (kasse minus gjeld) blir du storverksted, og alt blir tøffere.
+- 📍 Ved 30 000 kr i egenkapital åpner du en ny lokasjon, og begge stedene må driftes samtidig.
 
 ## Taster
 | Tast | Funksjon |
