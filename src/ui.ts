@@ -1,4 +1,4 @@
-// Felles visningshjelpere: toasts, logg, flytende tall og modalvinduet.
+// Felles visningshjelpere: logg, flytende tall og modalvinduet.
 
 import { S } from './state';
 import { $ } from './util';
@@ -31,17 +31,14 @@ export function floatAt(el: Element | null, text: string, neg = false): void {
   setTimeout(() => f.remove(), 1200);
 }
 
+/** Viktige meldinger: havner i loggen under verkstedet (farget), uten popup. */
 export function toast(msg: string, kind: '' | 'good' | 'bad' = ''): void {
-  const t = document.createElement('div');
-  t.className = 'toast ' + kind;
-  t.textContent = msg;
-  $('#toasts').appendChild(t);
-  setTimeout(() => t.remove(), 4000);
-  log(msg);
+  log(msg, kind);
 }
 
-export function log(msg: string): void {
+export function log(msg: string, kind: '' | 'good' | 'bad' = ''): void {
   const box = $('#log'), d = document.createElement('div');
+  if (kind) d.className = kind;
   d.textContent = `Dag ${S.day} · ${msg}`;
   box.prepend(d);
   while (box.children.length > 6) box.lastChild!.remove();
