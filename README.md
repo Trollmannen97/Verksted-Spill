@@ -21,6 +21,35 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 |---|---|
 | Mellomrom | Pause |
 | R | Regnskap |
-| 1, 2 | Bytt lokasjon |
+| B | Bank |
+| 1–5 | Bytt lokasjon |
 
-Spillet lagres automatisk i nettleseren etter hver dag. Det er én enkelt HTML-fil uten avhengigheter.
+Spillet lagres automatisk i nettleseren etter hver dag.
+
+## Utvikling
+Spillet er skrevet i TypeScript og bygges med [Vite](https://vite.dev).
+
+```bash
+npm install      # første gang
+npm run dev      # utviklingsserver med automatisk oppdatering
+npm run check    # typesjekk
+npm run build    # typesjekk + bygg til dist/
+```
+
+| Fil | Innhold |
+|---|---|
+| `src/main.ts` | Oppstart og spill-løkke |
+| `src/data.ts` | Konstanter: jobber, lokasjoner, ansatte, oppgraderinger |
+| `src/types.ts` | Typer for spilltilstanden |
+| `src/state.ts` | Spilltilstanden, lagring og lasting |
+| `src/economy.ts` | Regnskap, lønn, kostnader, skatt og bank |
+| `src/game.ts` | Kunder, løftebukker, kundeønsker, tid |
+| `src/events.ts` | Tilfeldige hendelser |
+| `src/missions.ts` | Oppdrag og milepæler |
+| `src/shop.ts` | Butikken |
+| `src/screens.ts` | Vinduer: bank, regnskap, dagsoppgjør m.m. |
+| `src/render.ts` | Tegner skjermen |
+| `src/input.ts` | Mus, berøring og tastatur |
+| `src/ui.ts` | Toasts, logg og modalvindu |
+
+Ved hver push til `main` bygger GitHub Actions spillet og publiserer det til GitHub Pages (`.github/workflows/deploy.yml`).
