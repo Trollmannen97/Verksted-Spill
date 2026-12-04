@@ -1,10 +1,10 @@
 // Kjernen i spillet: kunder kommer, biler fikses, tiden går.
 
-import { ANGRY, ASK_LINES, BONUS, CARS, DAY_LEN, HARD_AT, JOBS, JOB_KEYS, LEVELS, LOCS, MODELS, NAMES, PRICE_MAX, PRICE_MIN, type JobKey } from './data';
+import { ANGRY, ASK_LINES, BONUS, CARS, DAY_LEN, HARD_AT, JOBS, JOB_KEYS, LEVELS, MODELS, NAMES, PRICE_MAX, PRICE_MIN, type JobKey } from './data';
 import { acceptChance, addRep, demandF, expense, growthF, income, partsRate, payMult, price, repLoss } from './economy';
 import { randomEvent, requeue } from './events';
 import { checkMissions, milestones } from './missions';
-import { endDay, goHard, openLoc } from './screens';
+import { endDay, goHard } from './screens';
 import { S, cur, equity, markDirty, nextId, qMax, where } from './state';
 import type { Ask, Bay, Car, Fault, Loc, Mech } from './types';
 import { floatAt, log, toast } from './ui';
@@ -22,7 +22,7 @@ export function spawnCar(forceJob: JobKey | null, vip: boolean, L: Loc = cur()):
   }
   const key = forceJob || pick(pool), j = JOBS[key];
   if (!vip && S.up.app && Math.random() < 0.06) vip = true;
-  let patience = (24 + S.up.coffee * 8 + rnd(0, 8)) * (1 + 0.15 * S.up.booking) * (S.up.valet ? 1.1 : 1) * (S.up.showroom ? 1.2 : 1);
+  let patience = (22 + S.up.coffee * 8 + rnd(0, 8)) * (1 + 0.15 * S.up.booking) * (S.up.valet ? 1.1 : 1) * (S.up.showroom ? 1.2 : 1);
   if (vip) patience *= 0.6;
   if (S.hard) patience *= 0.7;
   const fleet = !vip && S.up.firma && Math.random() < 0.25;
@@ -104,7 +104,7 @@ export function staffNight(): string[] {
     if (f > 80) { m.morale = clamp100(morale(m) - 15); out.push(`😩 ${m.name} gikk hjem helt utslitt${where(L)}.`); }
     else if (f < 40) m.morale = clamp100(morale(m) + 5);
     if (S.up.hytte) m.morale = clamp100(morale(m) + 5);
-    m.fatigue = Math.max(0, f - 60);
+    m.fatigue = Math.max(0, f - 50);
     if (morale(m) < 20 && Math.random() < (S.up.hytte ? 0.2 : 0.5)) {
       b.mech = null; b.rest = 0;
       out.push(`👋 ${m.name} har fått nok og sa opp${where(L)}. Løftebukken står tom.`);
@@ -137,8 +137,6 @@ export function tick(dt: number): void {
   milestones();
   checkMissions(false);
   if (!S.hard && equity() >= HARD_AT) return goHard();
-  const next = LOCS[S.locs.length];
-  if (next && next.at && equity() >= next.at) return openLoc(next);
   if (S.time >= DAY_LEN) return endDay();
   S.ev -= dt;
   if (S.ev <= 0) {

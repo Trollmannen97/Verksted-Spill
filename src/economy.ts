@@ -32,7 +32,7 @@ export const growthF = (): number => Math.max(0.4, 1 / (1 + S.life / 40000));
 export const taxRate = (): number => S.staff.regn ? 0.15 : 0.22;
 /** Prisstigning: faste kostnader øker 1 % per dag (maks +60 %). */
 export const inflation = (): number => Math.min(1.6, 1 + 0.01 * (S.day - 1));
-export const partsRate = (): number => Math.max(0.15, (S.up.lager ? 0.25 : 0.30) - 0.02 * S.up.autodeler);
+export const partsRate = (): number => Math.max(0.15, (S.up.lager ? 0.28 : 0.33) - 0.02 * S.up.autodeler);
 /** Timeprisen du har satt (1 = normal). */
 export const price = (): number => S.price ?? 1;
 /** Høy pris gir færre kunder: ventetiden mellom biler ganges med dette. */

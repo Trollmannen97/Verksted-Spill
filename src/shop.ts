@@ -35,7 +35,7 @@ export function shopItems(): ShopItem[] {
     { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${bays.length}/${MAX_BAYS})`, cost: Math.round(600 * Math.pow(1.5, bays.length - 1)), ok: bays.length < MAX_BAYS },
     { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 % fart for alle (nivå ${u.tools}/5)`, cost: 400 * Math.pow(2, u.tools), ok: u.tools < 5 },
     { cat: 0, key: 'diag', n: 'Diagnoseverktøy', d: 'Feilsøking går dobbelt så fort', cost: 900, ok: !u.diag },
-    { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 30 % → 25 %', cost: 1300, ok: !u.lager },
+    { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 33 % → 28 %', cost: 1300, ok: !u.lager },
     { cat: 0, key: 'aggregat', n: 'Strømaggregat', d: 'Strømbrudd stopper ikke verkstedet', cost: 1600, ok: !u.aggregat },
     { cat: 0, key: 'glass', n: 'Glassverksted', d: 'Låser opp frontrute-jobber', cost: 1200, ok: !u.glass },
     { cat: 0, key: 'elbil', n: 'Elbil-sertifisering', d: 'Låser opp batterijobber på elbil', cost: 2200, ok: !u.elbil },
@@ -87,7 +87,6 @@ export function shopItems(): ShopItem[] {
   // 📍 Ekspansjon: kjøp nye steder og egne lokaler
   const next = LOCS[S.locs.length];
   if (next && next.price) items.push({ cat: 8, key: 'loc', n: `🏗️ Kjøp verksted på ${next.name}`, d: `Nytt sted med én løftebukk og en lærling · husleie ${kr(next.rent || 0)}/dag`, cost: next.price, ok: true });
-  else if (next) items.push({ cat: 8, key: 'loc', n: `🏗️ Verksted på ${next.name}`, d: `Åpner automatisk når egenkapitalen (kasse minus gjeld) når ${kr(next.at || 0)}`, cost: 0, ok: false, own: false, why: 'Åpner automatisk' });
   else items.push({ cat: 8, key: 'loc', n: '🏗️ Alle lokasjoner er åpnet', d: 'Du eier hele kjeden!', cost: 0, ok: false, own: true });
   if (S.hard) items.push({ cat: 8, key: 'ownHQ', n: '🔑 Kjøp hovedlokalet', d: 'Slipp storverksted-husleien på 500 kr per dag', cost: 40000, ok: !u.ownHQ, own: u.ownHQ });
   S.locs.slice(1).forEach((Lc, i) => {

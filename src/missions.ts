@@ -47,7 +47,8 @@ const LONGP: Record<string, () => number> = {
 
 export function newDaily(): Mission {
   const t = pick(DAILY.filter(x => x.type !== 'asks' || S.day >= 2));
-  return { type: t.type, ...t.make(S.day) };
+  const mission = t.make(S.day);
+  return { type: t.type, ...mission, reward: Math.round(mission.reward * 0.8) };
 }
 
 export function makeLong(): Mission {

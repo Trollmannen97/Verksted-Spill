@@ -27,11 +27,11 @@ export const JOBS: Record<JobKey, Job> = {
 export const JOB_KEYS = Object.keys(JOBS) as JobKey[];
 
 // ---------- lokasjoner ----------
-// «at» = åpner automatisk når egenkapitalen når beløpet, «price» = kan kjøpes i butikken (i rekkefølge).
-export interface LocDef { name: string; at?: number; price?: number; rent?: number }
+// Nye lokasjoner kjøpes i butikken i rekkefølge.
+export interface LocDef { name: string; price?: number; rent?: number }
 export const LOCS: LocDef[] = [
   { name: 'Hovedverkstedet' },
-  { name: 'Lillestrøm', at: 30000, rent: 1000 },
+  { name: 'Lillestrøm', price: 30000, rent: 1000 },
   { name: 'Ryen', price: 75000, rent: 1500 },
   { name: 'Fornebu', price: 180000, rent: 2000 },
   { name: 'Økern', price: 400000, rent: 2500 },
