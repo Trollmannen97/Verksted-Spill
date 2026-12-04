@@ -2,7 +2,7 @@
 
 import { HARD_AT, LOAN_RATE, NAMES, type LocDef } from './data';
 import {
-  bookDayEnd, borrow, creditLimit, fixedCosts, fixedIncome, inflation, installment,
+  bookDayEnd, dayForecast, borrow, creditLimit, fixedCosts, fixedIncome, inflation, installment,
   overheadRate, realCostEst, repay, taxRate,
 } from './economy';
 import { staffNight } from './game';
@@ -11,6 +11,7 @@ import { S, allBays, clearSave, fresh, markDirty, newLed, newLoc, newToday, save
 import type { Ledger } from './types';
 import { bankOpen, hideModal, modalOpen, setBankOpen, showModal, toast } from './ui';
 import { $, kr, pct, pick, sum } from './util';
+import { dayReport, reportHtml } from './report';
 
 const onOk = (fn: () => void = hideModal): void => { $('#mok').onclick = fn; };
 
@@ -34,9 +35,12 @@ function ledgerHtml(led: Ledger, live: boolean): string {
 
 export function openAccounts(): void {
   if (modalOpen) return;
+  const forecast = dayForecast();
   const h = S.hist.slice(-14), max = Math.max(1, ...h.map(x => Math.abs(x.net)));
   showModal(`<h3>📊 Regnskap</h3>
     <h4>Dag ${S.day} så langt</h4>
+    <p>Hvis dagen avsluttes nå: ca. <b>${kr(forecast.cash)}</b> i kassa etter gjenstående kostnader, faste inntekter, renter, avdrag og skatt. Anslått resultat etter skatt: ${kr(forecast.net)}.</p>
+    <p>Til overskudd: ${forecast.repairsNeeded === null ? 'reparasjonsmarginen er for lav' : `ca. ${forecast.repairsNeeded} ekstra reparasjoner`}. Estimatet bruker dagens gjennomsnittlige reparasjonsinntekt, eller normaljobb hvis ingen er fullført. Fremtidige kunder, hendelser, racingresultater og oppdragsbonuser er ikke medregnet. Delesalg bruker gjennomsnittsinntekt.</p>
     ${ledgerHtml(S.led, true)}
     <p class="note">Ved dagens slutt bokføres faste kostnader på ca. ${kr(fixedCosts())} (lønn, arbeidsgiveravgift, husleie) og faste inntekter på ca. ${kr(fixedIncome())}.
     I tillegg kommer driftskostnader på ca. ${kr(realCostEst())} så langt i dag: feriepenger, pensjon, strøm, forsikring, IT, garanti, kortgebyrer${S.hard ? ', kjedeavgift, bonus' : ''} og administrasjon (${pct(overheadRate(sum(S.led.inc) + fixedIncome()))} % av omsetningen – øker jo større du blir). Prisstigning: +${Math.round((inflation() - 1) * 100)} % på faste kostnader.</p>
@@ -46,6 +50,7 @@ export function openAccounts(): void {
     <table><tr><th>Dag</th><th>Inntekter</th><th>Kostnader</th><th>Skatt</th><th>Resultat</th><th>Kasse</th></tr>
     ${h.slice(-7).reverse().map(x => `<tr><td>${x.day}</td><td>${kr(x.inc)}</td><td>${kr(x.exp)}</td><td>${kr(x.tax)}</td><td class="${x.net >= 0 ? 'pos' : 'neg'}">${kr(x.net)}</td><td>${kr(x.cash)}</td></tr>`).join('')}</table>`
     : '<p class="note">Ingen dager avsluttet ennå.</p>'}
+    ${h.at(-1)?.report ? reportHtml(h.at(-1)!.report!) : ''}
     <button class="btn" id="mok">Lukk</button>`, true);
   onOk();
 }
@@ -129,7 +134,8 @@ export function endDay(): void {
   S.up.ad = false;
   const night = staffNight();
   const led = S.led, inc = sum(led.inc), exp = sum(led.exp), net = inc - exp - led.tax;
-  S.hist.push({ day: S.day, inc, exp, tax: led.tax, net, cash: S.money });
+  const report = dayReport();
+  S.hist.push({ day: S.day, inc, exp, tax: led.tax, net, cash: S.money, report });
   if (S.hist.length > 30) S.hist.shift();
   const t = S.today;
   const bankrupt = S.money < -1000;
@@ -137,6 +143,7 @@ export function endDay(): void {
     <h3>${bankrupt ? '💸 Konkurs!' : `Dag ${S.day} ferdig`}</h3>
     <p>🚗 ${t.served} biler fikset · 😠 ${t.lost} kunder dro</p>
     ${night.length ? `<ul>${night.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
+    ${reportHtml(report)}
     ${ledgerHtml(led, false)}
     <table><tr><td><b>Kasse</b></td><td class="${S.money >= 0 ? '' : 'neg'}"><b>${kr(S.money)}</b></td></tr>
     ${S.debt ? `<tr><td>Gjeld i banken</td><td class="neg">${kr(S.debt)}</td></tr>` : ''}</table>
@@ -167,6 +174,7 @@ export function showWelcome(): void {
   showModal(`<h3>Velkommen, verkstedsjef! 🔧</h3>
     <p>Du har overtatt et lite verksted med én løftebukk og lærlingen Ola.</p>
     <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>💰 Du bestemmer timeprisen selv: høy pris gir mer per bil, men færre kunder.<br>🔍 Mekanikerne finner av og til skjulte feil – ring kunden, eller ti stille og håp det går bra.<br>⚡ Mekanikere blir slitne og tregere utover dagen. Gi dem pause eller bonus, ellers kan de bli syke eller si opp.<br>🔩 Hver jobb koster deler (33 % av prisen).<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
+    <p>🛠️ Vedlikehold løftebukker før slitasjen når 100 %. Velg normal, grundig eller hurtigjobb før bilen kjøres inn. Drosjer har dårlig tid; bedriftskunder er prissensitive. Følg estimatet for dagsoppgjøret over verkstedet.</p>
     <p class="note">Mellomrom = pause. Spillet lagres automatisk etter hver dag.</p>
     <button class="btn" id="mok">Åpne verkstedet</button>`);
   onOk();

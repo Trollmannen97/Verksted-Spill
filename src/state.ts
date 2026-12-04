@@ -31,7 +31,7 @@ export const equity = (): number => S.money - S.debt;
 export const newLoc = (name: string, mechName: string): Loc =>
   ({ name, bays: [{ mech: { name: mechName, lvl: 1 }, car: null }], queue: [], spawn: 2, advisor: false, queueUp: 0 });
 export const newLed = (): Ledger => ({ inc: {}, exp: {}, inv: {}, fin: {}, tax: 0 });
-export const newToday = (): Today => ({ served: 0, lost: 0, jobs: {}, asksYes: 0 });
+export const newToday = (): Today => ({ served: 0, lost: 0, jobs: {}, asksYes: 0, workSeconds: 0, idleSeconds: 0, blockedSeconds: 0, maintenanceSeconds: 0, warrantyJobs: 0, paidJobs: 0, repairRevenue: 0, repairParts: 0, rejected: 0 });
 const freshFx = () => ({ blackout: 0, grumpy: 0, boost: 0, snow: 0 });
 
 function freshUpgrades(): Upgrades {
@@ -64,7 +64,7 @@ export function load(): State | null {
     }
     // Det som skjer midt på en dag lagres ikke: start dagen på nytt med tomme køer.
     s.time = 0; s.cur = 0;
-    s.locs.forEach((L: Loc) => { L.queue = []; L.spawn = 2; L.bays.forEach(b => { b.car = null; b.sick = 0; b.rest = 0; }); L.back = L.back || []; });
+    s.locs.forEach((L: Loc) => { L.queue = []; L.spawn = 2; L.bays.forEach(b => { b.car = null; b.sick = 0; b.rest = 0; b.wear = Math.max(0, Math.min(100, b.wear ?? 0)); b.maintenance = Math.max(0, b.maintenance ?? 0); }); L.back = L.back || []; });
     s.fx = freshFx(); s.ev = 30; s.saleT = 30;
     s.up = Object.assign(freshUpgrades(), s.up);
     s.hard = !!s.hard; s.done = s.done || {};

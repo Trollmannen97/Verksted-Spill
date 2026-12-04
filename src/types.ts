@@ -14,7 +14,11 @@ export interface Fault { job: JobKey; work: number; pay: number; t: number }
 /** Kunden spør om tilleggsarbeid mens bilen står på løftebukken. */
 export interface Ask { job: JobKey; work: number; pay: number; t: number; line: string }
 
+export type CustomerKind = 'private' | 'taxi' | 'business';
+export type WorkMode = 'normal' | 'careful' | 'quick';
+
 export interface Car {
+  customer?: CustomerKind; mode?: WorkMode;
   id: number; job: JobKey; emoji: string; hue: number; model: string; owner: string;
   vip: boolean; fleet: boolean;
   work: number; pay: number; progress: number;
@@ -33,7 +37,7 @@ export interface Car {
   warranty?: boolean;
 }
 
-export interface Bay { mech: Mech | null; car: Car | null; sick?: number; /** Sekunder igjen av pausen. */ rest?: number }
+export interface Bay { wear?: number; maintenance?: number; mode?: WorkMode; mech: Mech | null; car: Car | null; sick?: number; /** Sekunder igjen av pausen. */ rest?: number }
 
 export interface Loc {
   name: string; bays: Bay[]; queue: Car[]; spawn: number; advisor: boolean; queueUp: number;
@@ -46,14 +50,14 @@ export interface Ledger {
   inv: Record<string, number>; fin: Record<string, number>; tax: number;
 }
 
-export interface Today { served: number; lost: number; jobs: Partial<Record<JobKey, number>>; asksYes: number }
+export interface Today { served: number; lost: number; jobs: Partial<Record<JobKey, number>>; asksYes: number; workSeconds: number; idleSeconds: number; blockedSeconds: number; maintenanceSeconds: number; warrantyJobs: number; paidJobs: number; repairRevenue: number; repairParts: number; rejected: number }
 
 export interface Mission {
   type: string; text: string; target: number; reward: number;
   job?: JobKey; long?: boolean; done?: boolean; failed?: boolean;
 }
 
-export interface DayRecord { day: number; inc: number; exp: number; tax: number; net: number; cash: number }
+export interface DayRecord { day: number; inc: number; exp: number; tax: number; net: number; cash: number; report?: string[] }
 
 export interface Effects { blackout: number; grumpy: number; boost: number; snow: number }
 

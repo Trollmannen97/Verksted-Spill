@@ -1,11 +1,12 @@
 // Mus, berøring og tastatur.
 
-import { answerAsk, answerFault, assign, bonus, rest, setPrice, train } from './game';
+import { answerAsk, answerFault, assign, bonus, maintain, rest, setPrice, setWorkMode, train } from './game';
 import { confirmReset, openAccounts, openBank } from './screens';
 import { buy, setShopTab } from './shop';
 import { S, markDirty, setSpeedValue, speed } from './state';
 import { bankOpen, hideModal, modalOpen } from './ui';
 import { $ } from './util';
+import type { WorkMode } from './types';
 
 export function setSpeed(v: number): void {
   setSpeedValue(v);
@@ -20,6 +21,8 @@ function switchLoc(i: number): void {
 function act(target: Element): void {
   const get = (sel: string) => target.closest<HTMLElement>(sel);
   const enabled = (el: HTMLElement) => !(el as HTMLButtonElement).disabled;
+  const maintenance = get('[data-maintain]'); if (maintenance && enabled(maintenance)) return maintain(+maintenance.dataset.maintain!);
+  const mode = get('[data-mode]'); if (mode && enabled(mode)) return setWorkMode(+mode.dataset.modeBay!, mode.dataset.mode as WorkMode);
   const q = get('[data-qid]'); if (q && speed) return assign(+q.dataset.qid!);
   const b = get('[data-buy]'); if (b && enabled(b)) return buy(b.dataset.buy!);
   const t = get('[data-train]'); if (t && enabled(t)) return train(+t.dataset.train!);
@@ -35,7 +38,7 @@ function act(target: Element): void {
 
 // Hvilken handling et element utløser. Sammenlignes ved trykk og slipp i stedet for selve
 // elementet, fordi render() bytter ut DOM-en mens man holder inne.
-const ACT_SEL = '[data-qid],[data-buy],[data-train],[data-loc],[data-stab],[data-ask],[data-fault],[data-rest],[data-bonus],[data-price],[data-speed]';
+const ACT_SEL = '[data-maintain],[data-mode],[data-qid],[data-buy],[data-train],[data-loc],[data-stab],[data-ask],[data-fault],[data-rest],[data-bonus],[data-price],[data-speed]';
 const actKey = (el: Element | null): string => {
   const a = el?.closest<HTMLElement>(ACT_SEL);
   return a ? JSON.stringify(a.dataset) : '';

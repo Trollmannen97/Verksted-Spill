@@ -14,6 +14,13 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 - Ved slutten av hver dag betaler du lønn, arbeidsgiveravgift, husleie og skatt.
 - Går kassa under −1 000 kr, går du konkurs.
 
+## Nye driftsvalg
+- **Vedlikehold:** Løftebukker slites mens de brukes. Ved 80 % anbefales vedlikehold; ved 100 % stopper bukken. Vedlikehold koster 150 kr, stanser arbeidet i 10 sekunder og nullstiller slitasjen. Slitasje følger lagringen mellom dager.
+- **Arbeidsmåte per løftebukk:** Velg før neste bil kjøres inn. Normal har vanlig fart. Grundig er 20 % tregere og gir lavere garantirisiko. Hurtigjobb er 25 % raskere, sliter mer på utstyret og øker garantirisikoen. Slitne mekanikere øker risikoen ytterligere.
+- **Kundetyper:** Privatkunder venter litt lenger. Drosjer har kortere ventetid og betaler 15 % mer. Bedrifter betaler 5 % mindre, er mer skeptiske til ekstraarbeid og stiller høyere kvalitetskrav. Firmaavtaler beholder kontraktsboten sin.
+- **Økonomioversikt:** Over verkstedet og i regnskapet vises anslått kasse og resultat hvis dagen avsluttes nå, inkludert faste inntekter, kostnader, renter, avdrag og skatt. Antall reparasjoner til overskudd er et grovt estimat, ikke en garanti.
+- **Dagsrapport:** Oppgjøret forklarer lønn, kapasitetsbruk, vedlikehold, garanti, køtap, investeringer og endring fra gårsdagens resultat. Siste rapport kan også leses i regnskapet. Eldre lagringer støttes.
+
 ## Underveis
 - 🎲 Tilfeldige hendelser: strømbrudd, influencere, VIP-kunder, bokettersyn og mer.
 - 🔥 Ved 10 000 kr i egenkapital (kasse minus gjeld) blir du storverksted, og alt blir tøffere.
@@ -35,6 +42,7 @@ Spillet er skrevet i TypeScript og bygges med [Vite](https://vite.dev).
 ```bash
 npm install      # første gang
 npm run dev      # utviklingsserver med automatisk oppdatering
+npm test         # spillregler, økonomi og kompatibilitet med lagringer
 npm run check    # typesjekk
 npm run build    # typesjekk + bygg til dist/
 ```

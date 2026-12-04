@@ -10,7 +10,7 @@
   <h1>🔧 Verkstedsjef</h1>
   <div class="stat"><small>Kasse</small><b id="money">0</b></div>
   <div class="stat" id="debtStat" style="display:none" title="Lån i banken"><small>Gjeld</small><b id="debt" class="neg">0</b></div>
-  <div class="stat" title="Dagens driftsresultat så langt, minus dagens faste kostnader (lønn, arbeidsgiveravgift, husleie) og pluss faste inntekter"><small>Resultat i dag</small><b id="pnl">0</b></div>
+  <div class="stat" title="Anslått resultat etter skatt hvis dagen avsluttes nå, uten flere kunder eller tilfeldige hendelser"><small>Resultat ved oppgjør nå</small><b id="pnl">0</b></div>
   <div class="stat"><small>Dag</small><b id="day">1</b><div class="clock"><i id="clock"></i></div></div>
   <div class="stat"><small>Omdømme</small><b class="stars" id="rep"></b></div>
   <div class="stat"><small>Biler fikset</small><b id="served">0</b></div>
@@ -26,6 +26,7 @@
   <button class="btn" data-speed="3">3×</button>
   <button class="btn" id="reset" title="Start på nytt">↺</button>
 </header>
+<div id="forecast" class="forecast" role="status"></div>
 <nav id="tabs"></nav>
 <div id="missions"></div>
 <main>

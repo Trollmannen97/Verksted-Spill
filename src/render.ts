@@ -2,12 +2,14 @@
 // update() oppdaterer tall og progresjonsbarer hver frame.
 
 import { BONUS, DAY_LEN, JOBS, LEVELS, PRICE_MAX, PRICE_MIN, STAFF, STAFF_KEYS } from './data';
-import { acceptChance, demandF, fixedCosts, fixedIncome, growthF, payMult, price, realCostEst, wage, wageMult } from './economy';
+import { acceptChance, demandF, fixedIncome, growthF, payMult, price, wage, wageMult } from './economy';
+import { dayForecast } from './economy';
+import { customer, MAINTENANCE_COST, MODES, wear, workMode } from './workshop';
 import { fatigue, faultText, mechRate, moodIcon, morale, trainCost } from './game';
 import { makeLong, mProg, newDaily } from './missions';
 import { CATS, shopItems, shopTab, type ShopItem } from './shop';
 import { S, clearDirty, cur, qMax } from './state';
-import { $, kr, sum } from './util';
+import { $, kr } from './util';
 
 function stars(r: number): string {
   const full = Math.round(r * 2) / 2;
@@ -20,7 +22,7 @@ function stars(r: number): string {
 let lastShopKey = '';
 function shopKey(): string {
   return shopItems().map(i => S.money >= i.cost ? 1 : 0).join('')
-    + cur().bays.map(b => b.mech ? +(S.money >= trainCost(b.mech)) : 0).join('') + +(S.money >= BONUS);
+    + cur().bays.map(b => b.mech ? +(S.money >= trainCost(b.mech)) : 0).join('') + +(S.money >= BONUS) + +(S.money >= MAINTENANCE_COST);
 }
 export const shopChanged = (): boolean => shopKey() !== lastShopKey;
 
@@ -48,7 +50,7 @@ export function render(): void {
     <div class="car ${c.vip ? 'vip' : ''} ${c.fleet ? 'fleet' : ''} ${c.warranty ? 'back' : ''}" data-qid="${c.id}" title="Klikk for å kjøre inn">
       <div class="ico" style="filter:hue-rotate(${c.hue}deg)">${c.emoji}</div>
       <div><div class="t">${c.warranty ? '🔁 Garanti · ' : ''}${c.vip ? '⭐ VIP · ' : ''}${c.fleet ? '🏢 ' : ''}${JOBS[c.job].icon} ${JOBS[c.job].name}</div>
-      <div class="s">${c.owner} · ${c.model} · ${c.warranty ? 'gratis' : '~' + kr(c.pay * payMult())}</div>
+      <div class="s">${customer(c).label} · ${c.owner} · ${c.model} · ${c.warranty ? 'gratis' : '~' + kr(c.pay * payMult())}</div>
       <div class="bar"><i id="pb-${c.id}"></i></div></div>
     </div>`).join('') : '<div class="empty">Ingen biler i kø.<br>Hent deg en kaffe ☕</div>';
   $('#qcount').textContent = `${L.queue.length}/${qMax()}`;
@@ -61,6 +63,10 @@ export function render(): void {
     const m = b.mech, c = b.car;
     return `<div class="bay" data-bay="${i}">
       <div class="no">Løftebukk ${i + 1}</div>
+      <div class="equipment"><span class="${wear(b) >= 80 ? 'neg' : ''}">Slitasje: ${Math.floor(wear(b))} %${wear(b) >= 100 ? ' · Ute av drift' : wear(b) >= 80 ? ' · Vedlikehold anbefalt' : ''}</span>
+        <button class="btn mini" data-maintain="${i}" ${b.maintenance! > 0 || wear(b) <= 0 || S.money < MAINTENANCE_COST ? 'disabled' : ''} title="Stanser løftebukken i 10 sekunder og nullstiller slitasjen">🛠️ ${MAINTENANCE_COST} kr</button>
+        <span id="maintenance-${i}"></span></div>
+      <div class="work-modes" aria-label="Arbeidsmåte">${(Object.entries(MODES) as [keyof typeof MODES, typeof MODES[keyof typeof MODES]][]).map(([key, mode]) => `<button class="btn mini ${(b.mode ?? 'normal') === key ? 'on' : ''}" data-mode="${key}" data-mode-bay="${i}" ${c ? 'disabled' : ''} title="${key === 'quick' ? '25 % raskere, mer slitasje og større garantirisiko' : key === 'careful' ? '20 % tregere, lavere garantirisiko' : 'Vanlig fart og garantirisiko'}">${mode.label}</button>`).join('')}</div>
       ${m ? `<div class="mech">👷 ${m.name} <span class="lvl" title="Lønn ${wage(m)} kr/dag">${LEVELS[m.lvl].title}</span>
         ${b.sick! > 0 ? '<span class="sick">🤒 Syk</span>' : m.lvl < 3 ? `<button class="btn train" data-train="${i}" ${S.money < trainCost(m) ? 'disabled' : ''} title="Kurs til ${LEVELS[m.lvl + 1].title.toLowerCase()}: ${kr(trainCost(m))}. Ny lønn: ${Math.round(LEVELS[m.lvl + 1].wage * wageMult())} kr/dag">🎓 ${kr(trainCost(m))}</button>` : ''}</div>`
           : '<div class="idle">Ingen mekaniker – ansett i butikken</div>'}
@@ -72,9 +78,9 @@ export function render(): void {
       </div>` : ''}
       <div class="lift">${c ? `
         <div class="big ${m && !(c.stuck! > 0) ? 'working' : ''}" style="filter:hue-rotate(${c.hue}deg)">${c.emoji}</div>
-        <div class="job">${c.vip ? '⭐ ' : ''}${c.fleet ? '🏢 ' : ''}${JOBS[c.job].icon} ${JOBS[c.job].name}${c.extra.map(k => ' + ' + JOBS[k].icon).join('')} · ${c.owner}</div>
+        <div class="job">${c.vip ? '⭐ ' : ''}${c.fleet ? '🏢 ' : ''}${JOBS[c.job].icon} ${JOBS[c.job].name} · ${customer(c).label} · ${workMode(c).label}${c.extra.map(k => ' + ' + JOBS[k].icon).join('')} · ${c.owner}</div>
         ${c.stuck! > 0 ? '<div class="stuck">⏳ Venter på deler</div>' : ''}
-        ${c.fault && m ? `<div class="ask fault">🔍 ${m.name} fant ${faultText(c.fault.job)}.<br><b>+${kr(c.fault.pay * payMult())}</b> hvis kunden sier ja (ca. ${Math.round(acceptChance() * 100)} % sjanse)
+        ${c.fault && m ? `<div class="ask fault">🔍 ${m.name} fant ${faultText(c.fault.job)}.<br><b>+${kr(c.fault.pay * payMult())}</b> hvis kunden sier ja (ca. ${Math.round(acceptChance(c) * 100)} % sjanse)
           <div class="askb"><button class="btn yes" data-fault="${i}" data-call="1">📞 Ring kunden</button><button class="btn" data-fault="${i}" data-call="0">🤫 Ti stille</button></div>
           <div class="bar"><i id="fb-${i}"></i></div></div>` : ''}
         <div class="bar"><i id="wb-${i}"></i></div>
@@ -119,7 +125,10 @@ export function update(): void {
   money.style.color = S.money < 0 ? 'var(--bad)' : '';
   $('#debtStat').style.display = S.debt > 0 ? '' : 'none';
   $('#debt').textContent = kr(S.debt);
-  const pnl = sum(S.led.inc) - sum(S.led.exp) - fixedCosts() + fixedIncome() - realCostEst();
+  const forecast = dayForecast();
+  const pnl = forecast.net;
+  const forecastText = `Dagsoppgjør nå: ${kr(forecast.closingCosts + forecast.tax)} i gjenstående kostnader og skatt · ${kr(fixedIncome())} i faste inntekter · ${kr(forecast.debtPayment)} i avdrag. Kasse etter oppgjør: ca. ${kr(forecast.cash)}. Til overskudd: ${forecast.repairsNeeded === null ? 'for lav margin' : 'ca. ' + forecast.repairsNeeded + ' ekstra reparasjoner'}.`;
+  if ($('#forecast').textContent !== forecastText) $('#forecast').textContent = forecastText;
   $('#pnl').textContent = (pnl >= 0 ? '+' : '') + kr(pnl);
   $('#pnl').style.color = pnl >= 0 ? 'var(--good)' : 'var(--bad)';
   $('#day').textContent = String(S.day);
@@ -154,6 +163,8 @@ export function update(): void {
     el.style.background = p > 0.5 ? 'var(--good)' : p > 0.25 ? 'var(--warn)' : 'var(--bad)';
   }
   L.bays.forEach((b, i) => {
+    const maintenance = document.getElementById('maintenance-' + i);
+    if (maintenance) maintenance.textContent = b.maintenance! > 0 ? `Vedlikehold: ${Math.ceil(b.maintenance!)} sek` : '';
     const el = document.getElementById('wb-' + i);
     if (el && b.car) el.style.width = Math.min(100, b.car.progress / b.car.work * 100) + '%';
     const fb = document.getElementById('fb-' + i);

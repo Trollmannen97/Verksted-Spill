@@ -2,7 +2,8 @@
 
 import { ADVISOR_WAGE, AGA, LEVELS, LOAN_RATE, LOCS, STAFF, STAFF_KEYS } from './data';
 import { S, allBays } from './state';
-import type { Mech } from './types';
+import { customer } from './workshop';
+import type { Car, Mech } from './types';
 import { toast, log } from './ui';
 import { kr, pct, rnd, sum } from './util';
 
@@ -38,7 +39,7 @@ export const price = (): number => S.price ?? 1;
 /** Høy pris gir færre kunder: ventetiden mellom biler ganges med dette. */
 export const demandF = (): number => Math.pow(price(), 1.6);
 /** Sjansen for at kunden sier ja til en ekstra reparasjon du ringer om. */
-export const acceptChance = (): number => Math.max(0.2, Math.min(0.95, 0.8 - (price() - 1) * 0.9 + (S.rep - 3) * 0.05));
+export const acceptChance = (c?: Car): number => Math.max(0.2, Math.min(0.95, 0.8 - (price() - 1) * 0.9 + (S.rep - 3) * 0.05 + (c ? customer(c).acceptance : 0)));
 export function payMult(): number {
   return price() * (0.7 + S.rep * 0.1) * (S.hard ? 1.25 : 1) * (S.staff.admin ? 1.08 : 1)
     * (S.up.valet ? 1.12 : 1) * (S.up.showroom ? 1.05 : 1) * (1 + 0.03 * S.up.premium);
@@ -165,4 +166,21 @@ export function repay(a: number): void {
   if (a <= 0) return;
   S.debt -= a; fin('Ekstra nedbetaling', -a);
   toast(S.debt === 0 ? '🎉 Lånet er nedbetalt – du er gjeldfri!' : `🏦 Betalte ned ${kr(a)}.`, 'good');
+}
+
+/** Hvis dagen avsluttes nå, uten flere kunder eller tilfeldige hendelser. */
+export function dayForecast() {
+  const revenue = sum(S.led.inc) + fixedIncome();
+  const closingCosts = fixedCosts() + realCostEst() + Math.round(S.debt * LOAN_RATE);
+  const beforeTax = revenue - sum(S.led.exp) - closingCosts;
+  const tax = Math.round(Math.max(0, beforeTax) * taxRate());
+  const debtPayment = installment();
+  // Observerte reparasjoner gir et bedre estimat enn normalprisen når det finnes data.
+  const averageRevenue = S.today.paidJobs ? S.today.repairRevenue / S.today.paidJobs : 240 * payMult();
+  const averageParts = S.today.paidJobs ? S.today.repairParts / S.today.paidJobs : averageRevenue * partsRate();
+  const contribution = averageRevenue * (1 - 0.015 - (S.staff.verksm ? 0.01 : 0.02)
+    - (S.hard ? 0.11 : 0) - overheadRate(revenue)) - averageParts - 12;
+  return { closingCosts, tax, debtPayment, beforeTax, net: beforeTax - tax,
+    cash: S.money + fixedIncome() - closingCosts - tax - debtPayment,
+    repairsNeeded: contribution > 0 ? Math.ceil(Math.max(0, -beforeTax) / contribution) : null };
 }
