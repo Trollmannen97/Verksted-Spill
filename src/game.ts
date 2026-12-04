@@ -1,6 +1,6 @@
 // Kjernen i spillet: kunder kommer, biler fikses, tiden går.
 
-import { ANGRY, ASK_LINES, BONUS, CARS, DAY_LEN, HARD_AT, JOBS, JOB_KEYS, LEVELS, MODELS, NAMES, PRICE_MAX, PRICE_MIN, type JobKey } from './data';
+import { ANGRY, ASK_LINES, BONUS, CARS, DAY_LEN, EXTRA_PAY_FACTOR, EXTRA_WORK_FACTOR, HARD_AT, JOBS, JOB_KEYS, LEVELS, MODELS, NAMES, PRICE_MAX, PRICE_MIN, type JobKey } from './data';
 import { acceptChance, addRep, demandF, expense, growthF, income, partsRate, payMult, price, repLoss } from './economy';
 import { randomEvent, requeue } from './events';
 import { checkMissions, milestones } from './missions';
@@ -69,9 +69,15 @@ const clamp100 = (v: number): number => Math.max(0, Math.min(100, v));
 export const mechForm = (m: Mech): number => (1 - 0.45 * fatigue(m) / 100) * (0.85 + 0.3 * morale(m) / 100);
 export const moodIcon = (m: Mech): string => { const v = morale(m); return v >= 80 ? '😄' : v >= 60 ? '🙂' : v >= 40 ? '😐' : v >= 20 ? '😟' : '😠'; };
 
-export function mechRate(m: Mech): number {
-  return mechForm(m) * LEVELS[m.lvl].speed * (1 + 0.2 * S.up.tools) * (S.fx.boost > 0 ? 1.5 : 1) * (S.staff.verksm ? 1.15 : 1)
-    * (1 + 0.1 * S.up.ai) * (1 + 0.04 * S.up.lean);
+/** Fartsbonuser summeres og flater gradvis ut mot +200 %. Grunnfart påvirkes ikke. */
+export function upgradeSpeed(job?: JobKey): number {
+  const bonus = 0.2 * S.up.tools + 0.1 * S.up.ai + 0.04 * S.up.lean
+    + (S.fx.boost > 0 ? 0.5 : 0) + (S.staff.verksm ? 0.15 : 0)
+    + (job === 'feil' && S.up.diag ? 1 : 0) + (job === 'dekk' && S.up.dekkrobot ? 2 : 0);
+  return 1 + bonus / (1 + bonus / 2);
+}
+export function mechRate(m: Mech, job?: JobKey): number {
+  return mechForm(m) * LEVELS[m.lvl].speed * upgradeSpeed(job);
 }
 const canWork = (b: Bay): boolean => available(b) && !!b.mech && !b.car && !(b.sick! > 0) && !(b.rest! > 0);
 
@@ -242,7 +248,7 @@ function tickLoc(L: Loc, dt: number): void {
     b.wear = Math.min(100, previousWear + dt * 0.22 * (c.mode === 'quick' ? 1.3 : 1));
     if (previousWear === 0 || Math.floor(previousWear / 10) !== Math.floor(b.wear / 10)) markDirty();
     if (b.wear >= 100) { log(`⚠️ Løftebukk ${idx + 1} er utslitt og må vedlikeholdes.${where(L)}`); markDirty(); return; }
-    c.progress += dt * workMode(c).speed * mechRate(b.mech) * (c.job === 'feil' && S.up.diag ? 2 : 1) * (c.job === 'dekk' && S.up.dekkrobot ? 3 : 1);
+    c.progress += dt * workMode(c).speed * mechRate(b.mech, c.job);
     if (c.progress >= c.work) finishCar(L, b, idx, c, b.mech);
   });
 
@@ -284,7 +290,7 @@ function findFault(L: Loc, b: Bay, c: Car): void {
   });
   if (!keys.length) return;
   const k = pick(keys), j = JOBS[k];
-  const f: Fault = { job: k, work: j.work * rnd(0.5, 0.8), pay: rnd(...j.pay) * 0.9, t: 12 };
+  const f: Fault = { job: k, work: j.work * rnd(0.5, 0.8) * EXTRA_WORK_FACTOR, pay: rnd(...j.pay) * 0.9 * EXTRA_PAY_FACTOR, t: 12 };
   if (L.advisor) { c.fault = f; callCustomer(L, c, true); return; }
   c.fault = f; markDirty();
   if (L !== cur()) log(`🔍 ${b.mech!.name} fant en skjult feil på ${c.owner}s bil.${where(L)}`);
@@ -383,7 +389,7 @@ function askExtra(L: Loc, c: Car): void {
   const keys = JOB_KEYS.filter(k => { const n = JOBS[k].need; return k !== c.job && k !== 'lakk' && k !== 'dekk' && (!n || S.up[n]); });
   if (!keys.length) return;
   const k = pick(keys), j = JOBS[k];
-  const ask: Ask = { job: k, work: j.work * rnd(0.5, 0.8), pay: rnd(...j.pay) * 0.8, t: 10, line: pick(ASK_LINES).replace('{j}', j.name.toLowerCase()) };
+  const ask: Ask = { job: k, work: j.work * rnd(0.5, 0.8) * EXTRA_WORK_FACTOR, pay: rnd(...j.pay) * 0.8 * EXTRA_PAY_FACTOR, t: 10, line: pick(ASK_LINES).replace('{j}', j.name.toLowerCase()) };
   if (L.advisor) { acceptAsk(c, ask); log(`🧑‍🔧 Servicerådgiveren solgte inn ${j.name.toLowerCase()} til ${c.owner}.${where(L)}`); return; }
   c.ask = ask; markDirty();
 }

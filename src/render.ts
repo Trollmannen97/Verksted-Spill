@@ -111,7 +111,7 @@ function renderShop(): void {
     return `<button class="btn stab ${ci === shopTab ? 'on' : ''}" data-stab="${ci}">${cat}${n ? `<span class="sn">${n}</span>` : ''}</button>`;
   }).join('');
   const list = items.filter(it => it.cat === shopTab).sort((a, b) => (a.own ? 1 : 0) - (b.own ? 1 : 0));
-  $('#shop').innerHTML = `<div class="cat">${CATS[shopTab]}</div>` + list.map(it => `
+  $('#shop').innerHTML = `<div class="cat">${CATS[shopTab]}</div><p class="note">Fartsbonuser har avtakende samlet effekt. Utstyr med driftskostnad belastes per åpen lokasjon hver dag.</p>` + list.map(it => `
     <div class="item ${it.own ? 'owned' : ''}">
       <div class="n">${it.n}${it.local && S.locs.length > 1 ? `<span class="loc">· ${cur().name}</span>` : ''}</div>
       <button class="btn" data-buy="${it.key}" ${canBuy(it) ? '' : 'disabled'} title="${!it.ok ? (it.own ? 'Kjøpt' : (it.why || 'Maks nivå')) : ''}">${it.ok ? kr(it.cost) : (it.own ? '✓' : it.why ? '🔒' : '—')}</button>

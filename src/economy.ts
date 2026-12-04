@@ -1,6 +1,6 @@
 // Økonomi: bokføring, lønn, faste og variable kostnader, skatt, bank og priser.
 
-import { ADVISOR_WAGE, AGA, LEVELS, LOAN_RATE, LOCS, STAFF, STAFF_KEYS } from './data';
+import { ADVISOR_WAGE, AGA, CONSUMABLES_PER_REPAIR, EQUIPMENT_COSTS, LEVELS, LOAN_RATE, LOCS, STAFF, STAFF_KEYS } from './data';
 import { S, allBays } from './state';
 import { customer } from './workshop';
 import type { Car, Mech } from './types';
@@ -33,7 +33,7 @@ export const growthF = (): number => Math.max(0.4, 1 / (1 + S.life / 40000));
 export const taxRate = (): number => S.staff.regn ? 0.15 : 0.22;
 /** Prisstigning: faste kostnader øker 1 % per dag (maks +60 %). */
 export const inflation = (): number => Math.min(1.6, 1 + 0.01 * (S.day - 1));
-export const partsRate = (): number => Math.max(0.15, (S.up.lager ? 0.28 : 0.33) - 0.02 * S.up.autodeler);
+export const partsRate = (): number => Math.max(0.20, (S.up.lager ? 0.33 : 0.38) - 0.02 * S.up.autodeler);
 /** Timeprisen du har satt (1 = normal). */
 export const price = (): number => S.price ?? 1;
 /** Høy pris gir færre kunder: ventetiden mellom biler ganges med dette. */
@@ -46,7 +46,7 @@ export function payMult(): number {
 }
 
 // ---------- lønn og faste kostnader ----------
-export const wageMult = (): number => S.hard ? 1.5 : 1;
+export const wageMult = (): number => S.hard ? 2.25 : 1;
 export const wage = (m: Mech): number => Math.round(LEVELS[m.lvl].wage * wageMult());
 export const wagesMech = (): number => allBays().reduce((s, b) => s + (b.mech ? wage(b.mech) : 0), 0);
 export const wagesStaff = (): number =>
@@ -98,6 +98,9 @@ function realCostItems(rev: number, wages: number): [string, number][] {
     const oh = overheadRate(rev);
     if (oh * rev >= 1) out.push([`Administrasjon, IT og ledelse (${pct(oh)} %)`, rev * oh]);
   }
+  for (const equipment of EQUIPMENT_COSTS) {
+    if (S.up[equipment.key]) out.push(['Utstyrsdrift – ' + equipment.name, equipment.daily * lok * inf]);
+  }
   // Faste driftskostnader (stiger med prisstigning)
   const sp = S.spot || 1;
   out.push([`Strøm og oppvarming (${sp.toFixed(2).replace('.', ',')} kr/kWh)`, bays * 20 * sp * inf * (S.up.sol ? 0.5 : 1)]);
@@ -105,6 +108,7 @@ function realCostItems(rev: number, wages: number): [string, number][] {
   if (people) out.push(['IT-systemer og lisenser', people * 10 * inf]);
   out.push(['Vedlikehold av løftebukker', bays * 10 * inf]);
   if (S.today.served) out.push(['Avfall og miljøgebyr', S.today.served * 12]);
+  if (S.today.paidJobs) out.push(['Forbruksmateriell', S.today.paidJobs * CONSUMABLES_PER_REPAIR]);
   return out;
 }
 export function realCostEst(): number {
@@ -179,7 +183,7 @@ export function dayForecast() {
   const averageRevenue = S.today.paidJobs ? S.today.repairRevenue / S.today.paidJobs : 240 * payMult();
   const averageParts = S.today.paidJobs ? S.today.repairParts / S.today.paidJobs : averageRevenue * partsRate();
   const contribution = averageRevenue * (1 - 0.015 - (S.staff.verksm ? 0.01 : 0.02)
-    - (S.hard ? 0.11 : 0) - overheadRate(revenue)) - averageParts - 12;
+    - (S.hard ? 0.11 : 0) - overheadRate(revenue)) - averageParts - 12 - CONSUMABLES_PER_REPAIR;
   return { closingCosts, tax, debtPayment, beforeTax, net: beforeTax - tax,
     cash: S.money + fixedIncome() - closingCosts - tax - debtPayment,
     repairsNeeded: contribution > 0 ? Math.ceil(Math.max(0, -beforeTax) / contribution) : null };

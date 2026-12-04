@@ -43,7 +43,7 @@ export function openAccounts(): void {
     <p>Til overskudd: ${forecast.repairsNeeded === null ? 'reparasjonsmarginen er for lav' : `ca. ${forecast.repairsNeeded} ekstra reparasjoner`}. Estimatet bruker dagens gjennomsnittlige reparasjonsinntekt, eller normaljobb hvis ingen er fullført. Fremtidige kunder, hendelser, racingresultater og oppdragsbonuser er ikke medregnet. Delesalg bruker gjennomsnittsinntekt.</p>
     ${ledgerHtml(S.led, true)}
     <p class="note">Ved dagens slutt bokføres faste kostnader på ca. ${kr(fixedCosts())} (lønn, arbeidsgiveravgift, husleie) og faste inntekter på ca. ${kr(fixedIncome())}.
-    I tillegg kommer driftskostnader på ca. ${kr(realCostEst())} så langt i dag: feriepenger, pensjon, strøm, forsikring, IT, garanti, kortgebyrer${S.hard ? ', kjedeavgift, bonus' : ''} og administrasjon (${pct(overheadRate(sum(S.led.inc) + fixedIncome()))} % av omsetningen – øker jo større du blir). Prisstigning: +${Math.round((inflation() - 1) * 100)} % på faste kostnader.</p>
+    I tillegg kommer driftskostnader på ca. ${kr(realCostEst())} så langt i dag: feriepenger, pensjon, strøm, forsikring, IT, garanti, kortgebyrer, forbruksmateriell og utstyrsdrift${S.hard ? ', kjedeavgift, bonus' : ''} og administrasjon (${pct(overheadRate(sum(S.led.inc) + fixedIncome()))} % av omsetningen – øker jo større du blir). Prisstigning: +${Math.round((inflation() - 1) * 100)} % på faste kostnader.</p>
     <h4>Historikk – resultat etter skatt</h4>
     ${h.length ? `<div class="bars">${h.map(x => `<div class="bc" title="Dag ${x.day}: ${kr(x.net)}"><i class="${x.net >= 0 ? 'p' : 'n'}" style="height:${Math.abs(x.net) / max * 100}%"></i></div>`).join('')}</div>
     <div class="barlbl">${h.map(x => `<span>${x.day}</span>`).join('')}</div>
@@ -98,7 +98,7 @@ export function goHard(): void {
       <li>⏳ Kundene er kravstore: 30 % kortere tålmodighet</li>
       <li>🚗 25 % flere biler i køen</li>
       <li>😠 Sure kunder koster mer omdømme</li>
-      <li>💼 Lønnsoppgjør: +50 % lønn for alle</li>
+      <li>💼 Lønnsoppgjør: +125 % lønn mot lite verksted</li>
       <li>🏢 Husleie: 500 kr per dag</li>
       <li>🎲 Hendelser kommer oftere – og oftere dårlige</li>
       <li>💰 Til gjengjeld: alle jobber betaler 25 % mer</li>
@@ -173,7 +173,7 @@ function nextDay(): void {
 export function showWelcome(): void {
   showModal(`<h3>Velkommen, verkstedsjef! 🔧</h3>
     <p>Du har overtatt et lite verksted med én løftebukk og lærlingen Ola.</p>
-    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>💰 Du bestemmer timeprisen selv: høy pris gir mer per bil, men færre kunder.<br>🔍 Mekanikerne finner av og til skjulte feil – ring kunden, eller ti stille og håp det går bra.<br>⚡ Mekanikere blir slitne og tregere utover dagen. Gi dem pause eller bonus, ellers kan de bli syke eller si opp.<br>🔩 Hver jobb koster deler (33 % av prisen).<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
+    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>💰 Du bestemmer timeprisen selv: høy pris gir mer per bil, men færre kunder.<br>🔍 Mekanikerne finner av og til skjulte feil – ring kunden, eller ti stille og håp det går bra.<br>⚡ Mekanikere blir slitne og tregere utover dagen. Gi dem pause eller bonus, ellers kan de bli syke eller si opp.<br>🔩 Hver jobb koster deler (38 % av prisen før lagerfordeler) og 20 kr i forbruksmateriell per betalt reparasjon.<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
     <p>🛠️ Vedlikehold løftebukker før slitasjen når 100 %. Velg normal, grundig eller hurtigjobb før bilen kjøres inn. Drosjer har dårlig tid; bedriftskunder er prissensitive. Følg estimatet for dagsoppgjøret over verkstedet.</p>
     <p class="note">Mellomrom = pause. Spillet lagres automatisk etter hver dag.</p>
     <button class="btn" id="mok">Åpne verkstedet</button>`);

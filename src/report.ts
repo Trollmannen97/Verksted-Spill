@@ -14,6 +14,7 @@ export function dayReport(): string[] {
   report.push(`Bemanning: ${kr(wages)} i lønn før arbeidsgiveravgift, feriepenger og pensjon.`);
   const totalTime = t.workSeconds + t.idleSeconds + t.blockedSeconds;
   report.push(`Kapasitet: ${totalTime ? Math.round(t.workSeconds / totalTime * 100) : 0} % av registrert mekanikertid gikk til reparasjoner. ${Math.round(t.idleSeconds)} sekunder var ledig tid og ${Math.round(t.blockedSeconds)} sekunder var blokkert av pause, sykdom, feil, deler, vedlikehold eller driftsstans. Tallene summeres over alle mekanikere.`);
+  report.push(`Utstyrsdrift: ${kr(Object.entries(led.exp).filter(([k]) => k.startsWith('Utstyrsdrift – ')).reduce((a, [, v]) => a + v, 0))}. Forbruksmateriell: ${kr(led.exp['Forbruksmateriell'] || 0)}.`);
   report.push(`Utstyr: ${kr(led.exp['Planlagt vedlikehold'] || 0)} i planlagt vedlikehold og ${Math.round(t.maintenanceSeconds)} sekunder med vedlikehold på løftebukkene.`);
   report.push(`Garanti: ${t.warrantyJobs} gratis reparasjoner fullført, ${kr(led.exp['Garantiarbeid (deler)'] || 0)} i direkte delekostnader. Løpende reklamasjonsavsetning: ${kr(Object.entries(led.exp).filter(([k]) => k.startsWith('Garanti og')).reduce((a, [, v]) => a + v, 0))}.`);
   report.push(`Kunder: ${t.lost} ga opp i køen og ${t.rejected} ble avvist ved full parkering. Avviste biler telles separat fra kunder som ga opp.`);

@@ -1,6 +1,6 @@
 // Butikken: alt som kan kjøpes, og hva som skjer når du kjøper det.
 
-import { ADVISOR_WAGE, LEVELS, LEVEL_KEYS, LOCS, MAX_BAYS, NAMES, STAFF, STAFF_KEYS, type FlagKey, type LevelKey } from './data';
+import { ADVISOR_WAGE, EQUIPMENT_COSTS, LEVELS, LEVEL_KEYS, LOCS, MAX_BAYS, NAMES, STAFF, STAFF_KEYS, type FlagKey, type LevelKey } from './data';
 import { expense, invest, partsRate, wageMult } from './economy';
 import { openLoc } from './screens';
 import { S, allBays, cur, markDirty, qMax } from './state';
@@ -33,9 +33,9 @@ export function shopItems(): ShopItem[] {
   const req = (cond: boolean, why: string): Partial<ShopItem> => cond ? {} : { ok: false, why, own: false };
   const items: ShopItem[] = [
     { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${bays.length}/${MAX_BAYS})`, cost: Math.round(600 * Math.pow(1.5, bays.length - 1)), ok: bays.length < MAX_BAYS },
-    { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 % fart for alle (nivå ${u.tools}/5)`, cost: 400 * Math.pow(2, u.tools), ok: u.tools < 5 },
-    { cat: 0, key: 'diag', n: 'Diagnoseverktøy', d: 'Feilsøking går dobbelt så fort', cost: 900, ok: !u.diag },
-    { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 33 % → 28 %', cost: 1300, ok: !u.lager },
+    { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 poeng fartsbonus per nivå (avtakende samlet effekt) (nivå ${u.tools}/5)`, cost: 400 * Math.pow(2, u.tools), ok: u.tools < 5 },
+    { cat: 0, key: 'diag', n: 'Diagnoseverktøy', d: '+100 poeng fartsbonus på feilsøking (avtakende samlet effekt)', cost: 900, ok: !u.diag },
+    { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 38 % → 33 %', cost: 1300, ok: !u.lager },
     { cat: 0, key: 'aggregat', n: 'Strømaggregat', d: 'Strømbrudd stopper ikke verkstedet', cost: 1600, ok: !u.aggregat },
     { cat: 0, key: 'glass', n: 'Glassverksted', d: 'Låser opp frontrute-jobber', cost: 1200, ok: !u.glass },
     { cat: 0, key: 'elbil', n: 'Elbil-sertifisering', d: 'Låser opp batterijobber på elbil', cost: 2200, ok: !u.elbil },
@@ -63,9 +63,9 @@ export function shopItems(): ShopItem[] {
 
     // 🤖 Smart teknologi
     { cat: 5, key: 'booking', n: '📅 Digital timebestilling', d: `Kundene venter 15 % lenger per nivå (${lvl('booking', 3)})`, cost: 3000 * Math.pow(2, u.booking), ok: u.booking < 3 },
-    { cat: 5, key: 'ai', n: '🧠 AI-diagnose', d: `+10 % fart for alle per nivå (${lvl('ai', 3)})`, cost: 6000 * Math.pow(2, u.ai), ok: u.ai < 3, ...req(u.diag, 'Krever diagnoseverktøy') },
+    { cat: 5, key: 'ai', n: '🧠 AI-diagnose', d: `+10 poeng fartsbonus per nivå (avtakende samlet effekt) (${lvl('ai', 3)})`, cost: 6000 * Math.pow(2, u.ai), ok: u.ai < 3, ...req(u.diag, 'Krever diagnoseverktøy') },
     { cat: 5, key: 'autodeler', n: '📦 Automatisk delebestilling', d: `Varekost −2 prosentpoeng per nivå, nå ${Math.round(partsRate() * 100)} % (${lvl('autodeler', 3)})`, cost: Math.round(5000 * Math.pow(1.8, u.autodeler)), ok: u.autodeler < 3, ...req(u.lager, 'Krever eget delelager') },
-    { cat: 5, key: 'dekkrobot', n: '🦾 Dekkskiftrobot', d: 'Dekkskift går 3× raskere', cost: 8000, ok: !u.dekkrobot, own: u.dekkrobot, ...req(u.hotel >= 1 || u.dekkrobot, 'Krever dekkhotell') },
+    { cat: 5, key: 'dekkrobot', n: '🦾 Dekkskiftrobot', d: '+200 poeng fartsbonus på dekkskift (avtakende samlet effekt)', cost: 8000, ok: !u.dekkrobot, own: u.dekkrobot, ...req(u.hotel >= 1 || u.dekkrobot, 'Krever dekkhotell') },
     { cat: 5, key: 'vaskrobot', n: '🫧 Vaskerobot', d: 'Vask gir 130 kr per bil i stedet for 60', cost: 7000, ok: !u.vaskrobot, own: u.vaskrobot, ...req(u.vask || u.vaskrobot, 'Krever vaskehall') },
     { cat: 5, key: 'skole', n: '🎓 Opplæringssenter', d: 'Kurs 50 % billigere, og lærlinger blir fagarbeidere av seg selv etter 15 biler', cost: 9000, ok: !u.skole, own: u.skole },
     { cat: 5, key: 'app', n: '📱 Kundeapp', d: 'Flere VIP-kunder og mer omdømme per fornøyd kunde', cost: 12000, ok: !u.app, own: u.app, ...req(u.booking >= 1 || u.app, 'Krever digital timebestilling') },
@@ -79,7 +79,7 @@ export function shopItems(): ShopItem[] {
     { cat: 6, key: 'museum', n: '🏛️ Veteranbilmuseum', d: '+1 000 kr/dag i billettinntekter', cost: 60000, ok: !u.museum, own: u.museum, ...req(S.locs.length >= 2 || u.museum, 'Krever to lokasjoner') },
 
     // ♾️ Uendelig forbedring
-    { cat: 7, key: 'lean', n: '⚙️ Lean-effektivisering', d: `+4 % fart for alle og −4 % administrasjonskostnader (${lvl('lean')})`, cost: Math.round(4000 * Math.pow(1.3, u.lean)), ok: true },
+    { cat: 7, key: 'lean', n: '⚙️ Lean-effektivisering', d: `+4 poeng fartsbonus (avtakende samlet effekt) og −4 % administrasjonskostnader (${lvl('lean')})`, cost: Math.round(4000 * Math.pow(1.3, u.lean)), ok: true },
     { cat: 7, key: 'premium', n: '💎 Premiumservice', d: `+3 % pris på alle jobber (${lvl('premium')})`, cost: Math.round(5000 * Math.pow(1.3, u.premium)), ok: true },
     { cat: 7, key: 'brand', n: '📣 Merkevarebygging', d: `+3 % flere kunder (${lvl('brand')})`, cost: Math.round(4500 * Math.pow(1.3, u.brand)), ok: true },
   );
@@ -94,6 +94,10 @@ export function shopItems(): ShopItem[] {
     items.push({ cat: 8, key: 'own:' + Lc.name, n: `🔑 Kjøp lokalene på ${Lc.name}`, d: `Slipp husleien på ${kr(rent)} per dag`, cost: rent * 50, ok: !u.owned[Lc.name], own: !!u.owned[Lc.name] });
   });
 
+  for (const equipment of EQUIPMENT_COSTS) {
+    const item = items.find(it => it.key === equipment.key);
+    if (item) item.d += ` · Drift: ${equipment.daily} kr per lokasjon/dag før prisstigning`;
+  }
   for (const it of items) if (it.own === undefined) it.own = !it.ok && !it.why;
   return items;
 }

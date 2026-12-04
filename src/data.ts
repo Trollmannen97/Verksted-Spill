@@ -8,6 +8,17 @@ export const MAX_BAYS = 10;
 export const LOAN_RATE = 0.015;
 export const ADVISOR_WAGE = 180;
 export const BONUS = 300;
+export const CONSUMABLES_PER_REPAIR = 20;
+export const EXTRA_PAY_FACTOR = 0.75;
+export const EXTRA_WORK_FACTOR = 1.25;
+/** Daglig service, lisenser og drift per lokasjon som bruker utstyret. */
+export const EQUIPMENT_COSTS = [
+  { key: 'diag', name: 'Diagnoseverktøy', daily: 80 },
+  { key: 'lakk', name: 'Lakkboks', daily: 240 },
+  { key: 'vask', name: 'Vaskehall', daily: 100 },
+  { key: 'dekkrobot', name: 'Dekkskiftrobot', daily: 160 },
+  { key: 'vaskrobot', name: 'Vaskerobot', daily: 140 },
+] as const;
 export const PRICE_MIN = 0.7, PRICE_MAX = 1.5;
 
 // ---------- jobber ----------
@@ -60,7 +71,7 @@ export const STAFF: Record<StaffKey, StaffDef> = {
   admin:  { n: 'Kontormedarbeider', icon: '🗂️', hire: 800,  wage: 160, d: 'Fakturerer alt riktig: +8 % på alle jobber, −15 % administrasjonskostnader' },
   regn:   { n: 'Regnskapsfører',    icon: '🧾', hire: 1500, wage: 260, d: 'Skatteplanlegging: skatt 22 % → 15 %' },
   marked: { n: 'Markedsfører',      icon: '📣', hire: 1500, wage: 240, d: '25 % flere kunder, radioreklame virker dobbelt' },
-  verksm: { n: 'Verksmester',       icon: '🦺', hire: 2500, wage: 420, d: '+15 % fart for alle, halvparten så lang sykdom, halve garantikostnader' },
+  verksm: { n: 'Verksmester',       icon: '🦺', hire: 2500, wage: 420, d: '+15 poeng fartsbonus (avtakende samlet effekt), halvparten så lang sykdom, halve garantikostnader' },
   selger: { n: 'Bruktbilselger',    icon: '🤝', hire: 2000, wage: 300, d: 'Selger bruktbiler (krever bruktbilhall)' },
   leder:  { n: 'Daglig leder',      icon: '👔', hire: 5000, wage: 650, d: 'Halvt omdømmetap, færre dårlige hendelser, −15 % administrasjonskostnader' },
 };

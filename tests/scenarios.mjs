@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { fresh, setState, S, load, save } from '../src/state.ts';
-import { spawnCar, assign, tick, maintain, setWorkMode, staffNight } from '../src/game.ts';
+import { spawnCar, assign, tick, maintain, setWorkMode, staffNight, upgradeSpeed, answerAsk, answerFault } from '../src/game.ts';
 import { available, CUSTOMERS, warrantyRisk } from '../src/workshop.ts';
-import { acceptChance, bookDayEnd, dayForecast } from '../src/economy.ts';
+import { acceptChance, bookDayEnd, dayForecast, partsRate, wage, wagesStaff } from '../src/economy.ts';
 import { dayReport } from '../src/report.ts';
+import { JOBS, LEVELS, STAFF, ADVISOR_WAGE } from '../src/data.ts';
 import { shopItems, buy } from '../src/shop.ts';
 const element = () => ({ style: {}, classList: { toggle() {}, add() {} }, children: [], prepend() {}, querySelectorAll: () => [], innerHTML: '', getBoundingClientRect: () => ({left: 0, top: 0, width: 0}), appendChild() {}, remove() {} });
 globalThis.document = { querySelector: () => element(), getElementById: () => null, createElement: element, body: element() };
@@ -66,11 +67,57 @@ try {
     }
   }
 
+  // Both kinds of extra work take 25% longer and pay 25% less than before.
+  reset(); Math.random = () => 0;
+  let extraCar = spawnCar('service', false); extraCar.work = 100; extraCar.progress = 30; extraCar.checked = true;
+  assign(extraCar.id); step(0.25);
+  let extra = extraCar.ask; assert.ok(extra);
+  assert.equal(extra.work, JOBS[extra.job].work * 0.5 * 1.25);
+  assert.equal(extra.pay, JOBS[extra.job].pay[0] * 0.8 * 0.75);
+  answerAsk(0, true); assert.equal(extraCar.work, 100 + extra.work); assert.equal(extraCar.extraPay, extra.pay);
+  reset(); extraCar = spawnCar('service', false); extraCar.work = 100; extraCar.progress = 60; extraCar.willAsk = false;
+  assign(extraCar.id); step(0.25);
+  extra = extraCar.fault; assert.ok(extra);
+  assert.equal(extra.work, JOBS[extra.job].work * 0.5 * 1.25);
+  assert.equal(extra.pay, JOBS[extra.job].pay[0] * 0.9 * 0.75);
+  answerFault(0, true); assert.equal(extraCar.work, 100 + extra.work); assert.equal(extraCar.extraPay, extra.pay);
+
+  // Parts rise by five percentage points at every legal upgrade level.
+  for (const lager of [false, true]) for (let level=0;level<=3;level++) {
+    reset(); S.up.lager = lager; S.up.autodeler = level;
+    const oldRate = Math.max(0.15, (lager ? 0.28 : 0.33) - 0.02 * level);
+    assert.ok(Math.abs(partsRate() - oldRate - 0.05) < 1e-10);
+  }
+  reset(); S.hard = false;
+  for(let level=1;level<=3;level++) assert.equal(wage({lvl:level}), LEVELS[level].wage);
+  S.hard = true;
+  for(let level=1;level<=3;level++) assert.equal(wage({lvl:level}), Math.round(LEVELS[level].wage * 2.25));
+  S.staff.admin=true;S.locs[0].advisor=true;
+  assert.equal(wagesStaff(),Math.round(STAFF.admin.wage*2.25)+Math.round(ADVISOR_WAGE*2.25));
+  reset(); S.up.lean=0;const speed0=upgradeSpeed();S.up.lean=1;const speed1=upgradeSpeed();S.up.lean=2;const speed2=upgradeSpeed();
+  assert.equal(speed0,1);assert.ok(speed2>speed1);assert.ok(speed2-speed1<speed1-speed0);
+  S.up.tools=5;S.up.ai=3;S.up.lean=1000;S.up.diag=true;S.up.dekkrobot=true;S.staff.verksm=true;S.fx.boost=10;
+  for(const job of ['service','feil','dekk']) assert.ok(upgradeSpeed(job)<3);
+  assert.ok(upgradeSpeed('dekk')>upgradeSpeed('service'));
+
+  // Operating fees scale by sites and inflation; consumables exclude warranty jobs.
+  reset(); S.day=14;S.locs.push({...S.locs[0],name:'Lillestrøm'});S.up.diag=true;S.up.lakk=true;S.up.vask=true;S.up.dekkrobot=true;S.up.vaskrobot=true;
+  S.today.paidJobs=3;S.today.served=5;
+  const feesForecast=dayForecast();bookDayEnd();
+  assert.equal(S.money,feesForecast.cash);
+  assert.equal(S.led.exp['Forbruksmateriell'],60);
+  assert.equal(S.led.exp['Utstyrsdrift – Diagnoseverktøy'],Math.round(80*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Lakkboks'],Math.round(240*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Vaskehall'],Math.round(100*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Dekkskiftrobot'],Math.round(160*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Vaskerobot'],Math.round(140*2*1.13));
+  reset();bookDayEnd();assert.equal(S.led.exp['Forbruksmateriell'],undefined);assert.equal(S.led.exp['Utstyrsdrift – Diagnoseverktøy'],undefined);
+
   // Forecast must match real settlement, including loans, rent, tax and passive income.
   Math.random = () => 0.99;
   for (const debt of [0, 100, 10000]) {
     reset(); S.money = 5000; S.debt = debt; S.up.hotel = 2; S.up.lade = 1; S.up.abo = 1;
-    S.led.inc['Verksted'] = 2000; S.led.exp['Deler'] = 500; S.today.served = 7;
+    S.led.inc['Verksted'] = 2000; S.led.exp['Deler'] = 500; S.today.served = 7; S.today.paidJobs = 5; S.up.diag=true; S.up.vask=true;
     const forecast = dayForecast(); bookDayEnd();
     assert.equal(S.money, forecast.cash, 'cash forecast matches settlement');
     assert.equal(S.led.tax, forecast.tax);

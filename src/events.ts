@@ -67,7 +67,7 @@ const EVENTS: GameEvent[] = [
 
   { w: 2, ok: () => S.money >= 250, run() {
     choice('🍕 Lunsj?', 'Mekanikerne er sultne og begynner å se lengselsfullt mot pizzeriaen over gata.', [
-      { label: 'Spander pizza (250 kr) – 50 % raskere i 25 sek', fn() { expense('Velferd (pizza)', 250); S.fx.boost = 25; cheer(8); toast('🍕 Pizza! Mekanikerne jobber som lyn – og humøret steg.', 'good'); } },
+      { label: 'Spander pizza (250 kr) – +50 poeng fartsbonus i 25 sek (avtakende effekt)', fn() { expense('Velferd (pizza)', 250); S.fx.boost = 25; cheer(8); toast('🍕 Pizza! Mekanikerne jobber som lyn – og humøret steg.', 'good'); } },
       { label: 'Matpakke i dag', fn() { cheer(-3); toast('🥪 Brødskive med brunost. Stemningen er… grei.'); } },
     ]); } },
 

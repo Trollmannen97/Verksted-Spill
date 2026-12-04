@@ -21,6 +21,15 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 - **Økonomioversikt:** Over verkstedet og i regnskapet vises anslått kasse og resultat hvis dagen avsluttes nå, inkludert faste inntekter, kostnader, renter, avdrag og skatt. Antall reparasjoner til overskudd er et grovt estimat, ikke en garanti.
 - **Dagsrapport:** Oppgjøret forklarer lønn, kapasitetsbruk, vedlikehold, garanti, køtap, investeringer og endring fra gårsdagens resultat. Siste rapport kan også leses i regnskapet. Eldre lagringer støttes.
 
+## Strammere økonomi
+- Lønn i storverksted er 50 % høyere enn før denne oppdateringen (2,25 × grunnlønn). Lønna i et lite verksted er uendret.
+- Tilleggsarbeid fra både kundeønsker og skjulte feil betaler 25 % mindre og krever 25 % mer arbeid enn før.
+- Delekostnader er økt med 5 prosentpoeng på alle nivåer: 38 % normalt, 33 % med delelager og 27 % med delelager og maksimal automatisk bestilling.
+- Forbruksmateriell koster 20 kr per fullført, betalt reparasjon og bokføres ved dagsoppgjøret. Garantijobber utløser ikke denne avgiften.
+- Utstyrsdrift belastes per åpen lokasjon per dag: diagnoseverktøy 80 kr, lakkboks 240 kr, vaskehall 100 kr, dekkskiftrobot 160 kr og vaskerobot 140 kr. Dagens prisstigning kommer i tillegg. Globale utstyrsoppgraderinger gjelder alle lokasjoner og belastes også på dager med lite aktivitet.
+- Fartsbonuser summeres med avtakende effekt i stedet for å multipliseres. Samlet bonus nærmer seg maksimalt +200 %, inkludert roboter, diagnoseverktøy, verksmester og midlertidig turbo. Mekanikernivå, arbeidsmåte og tretthet påvirker fortsatt farten separat.
+- Økonomiestimat og dagsrapport inkluderer de nye utgiftene. Nye satser gjelder også ved videre spill på eldre lagringer; tidligere dagsrapporter beholdes.
+
 ## Underveis
 - 🎲 Tilfeldige hendelser: strømbrudd, influencere, VIP-kunder, bokettersyn og mer.
 - 🔥 Ved 10 000 kr i egenkapital (kasse minus gjeld) blir du storverksted, og alt blir tøffere.
@@ -42,6 +51,7 @@ Spillet er skrevet i TypeScript og bygges med [Vite](https://vite.dev).
 ```bash
 npm install      # første gang
 npm run dev      # utviklingsserver med automatisk oppdatering
+npm run balance  # kontrollerte balansesimuleringer for ny start og tre verksteder
 npm test         # spillregler, økonomi og kompatibilitet med lagringer
 npm run check    # typesjekk
 npm run build    # typesjekk + bygg til dist/
