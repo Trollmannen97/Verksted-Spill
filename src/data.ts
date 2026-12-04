@@ -6,18 +6,18 @@ export const HARD_AT = 10000;
 export const AGA = 0.141; // arbeidsgiveravgift
 export const MAX_BAYS = 10;
 export const LOAN_RATE = 0.015;
-export const ADVISOR_WAGE = 180;
+export const ADVISOR_WAGE = 700;
 export const BONUS = 300;
 export const CONSUMABLES_PER_REPAIR = 20;
 export const EXTRA_PAY_FACTOR = 0.75;
 export const EXTRA_WORK_FACTOR = 1.25;
 /** Daglig service, lisenser og drift per lokasjon som bruker utstyret. */
 export const EQUIPMENT_COSTS = [
-  { key: 'diag', name: 'Diagnoseverktøy', daily: 80 },
-  { key: 'lakk', name: 'Lakkboks', daily: 240 },
-  { key: 'vask', name: 'Vaskehall', daily: 100 },
-  { key: 'dekkrobot', name: 'Dekkskiftrobot', daily: 160 },
-  { key: 'vaskrobot', name: 'Vaskerobot', daily: 140 },
+  { key: 'diag', name: 'Diagnoseverktøy', daily: 300 },
+  { key: 'lakk', name: 'Lakkboks', daily: 1200 },
+  { key: 'vask', name: 'Vaskehall', daily: 400 },
+  { key: 'dekkrobot', name: 'Dekkskiftrobot', daily: 650 },
+  { key: 'vaskrobot', name: 'Vaskerobot', daily: 500 },
 ] as const;
 export const PRICE_MIN = 0.7, PRICE_MAX = 1.5;
 
@@ -42,10 +42,10 @@ export const JOB_KEYS = Object.keys(JOBS) as JobKey[];
 export interface LocDef { name: string; price?: number; rent?: number }
 export const LOCS: LocDef[] = [
   { name: 'Hovedverkstedet' },
-  { name: 'Lillestrøm', price: 30000, rent: 1000 },
-  { name: 'Ryen', price: 75000, rent: 1500 },
-  { name: 'Fornebu', price: 180000, rent: 2000 },
-  { name: 'Økern', price: 400000, rent: 2500 },
+  { name: 'Lillestrøm', price: 200000, rent: 3500 },
+  { name: 'Ryen', price: 400000, rent: 5000 },
+  { name: 'Fornebu', price: 700000, rent: 6500 },
+  { name: 'Økern', price: 1000000, rent: 8000 },
 ];
 
 // ---------- kunder ----------
@@ -60,20 +60,20 @@ export interface Level { title: string; speed: number; hire: number; wage: numbe
 /** Indeks = nivå (1–3). Indeks 0 er ubrukt. */
 export const LEVELS: Level[] = [
   { title: '', speed: 0, hire: 0, wage: 0 },
-  { title: 'Lærling',     speed: 1.0, hire: 150,  wage: 70 },
-  { title: 'Fagarbeider', speed: 1.6, hire: 600,  wage: 210 },
-  { title: 'Mester',      speed: 2.4, hire: 1500, wage: 400 },
+  { title: 'Lærling',     speed: 1.0, hire: 1000,  wage: 150 },
+  { title: 'Fagarbeider', speed: 1.6, hire: 15000, wage: 1000 },
+  { title: 'Mester',      speed: 2.4, hire: 50000, wage: 3000 },
 ];
 
 export type StaffKey = 'admin' | 'regn' | 'marked' | 'verksm' | 'selger' | 'leder';
 export interface StaffDef { n: string; icon: string; hire: number; wage: number; d: string }
 export const STAFF: Record<StaffKey, StaffDef> = {
-  admin:  { n: 'Kontormedarbeider', icon: '🗂️', hire: 800,  wage: 160, d: 'Fakturerer alt riktig: +8 % på alle jobber, −15 % administrasjonskostnader' },
-  regn:   { n: 'Regnskapsfører',    icon: '🧾', hire: 1500, wage: 260, d: 'Skatteplanlegging: skatt 22 % → 15 %' },
-  marked: { n: 'Markedsfører',      icon: '📣', hire: 1500, wage: 240, d: '25 % flere kunder, radioreklame virker dobbelt' },
-  verksm: { n: 'Verksmester',       icon: '🦺', hire: 2500, wage: 420, d: '+15 poeng fartsbonus (avtakende samlet effekt), halvparten så lang sykdom, halve garantikostnader' },
-  selger: { n: 'Bruktbilselger',    icon: '🤝', hire: 2000, wage: 300, d: 'Selger bruktbiler (krever bruktbilhall)' },
-  leder:  { n: 'Daglig leder',      icon: '👔', hire: 5000, wage: 650, d: 'Halvt omdømmetap, færre dårlige hendelser, −15 % administrasjonskostnader' },
+  admin:  { n: 'Kontormedarbeider', icon: '🗂️', hire: 5000, wage: 400, d: 'Fakturerer alt riktig: +8 % på alle jobber, −15 % administrasjonskostnader' },
+  regn:   { n: 'Regnskapsfører',    icon: '🧾', hire: 10000, wage: 650, d: 'Skatteplanlegging: skatt 22 % → 15 %' },
+  marked: { n: 'Markedsfører',      icon: '📣', hire: 10000, wage: 600, d: '25 % flere kunder, radioreklame virker dobbelt' },
+  verksm: { n: 'Verksmester',       icon: '🦺', hire: 25000, wage: 1500, d: '+15 poeng fartsbonus (avtakende samlet effekt), halvparten så lang sykdom, halve garantikostnader' },
+  selger: { n: 'Bruktbilselger',    icon: '🤝', hire: 20000, wage: 1000, d: 'Selger bruktbiler (krever bruktbilhall)' },
+  leder:  { n: 'Daglig leder',      icon: '👔', hire: 50000, wage: 2000, d: 'Halvt omdømmetap, færre dårlige hendelser, −15 % administrasjonskostnader' },
 };
 export const STAFF_KEYS = Object.keys(STAFF) as StaffKey[];
 

@@ -1,7 +1,7 @@
 // Kjernen i spillet: kunder kommer, biler fikses, tiden går.
 
 import { ANGRY, ASK_LINES, BONUS, CARS, DAY_LEN, EXTRA_PAY_FACTOR, EXTRA_WORK_FACTOR, HARD_AT, JOBS, JOB_KEYS, LEVELS, MODELS, NAMES, PRICE_MAX, PRICE_MIN, type JobKey } from './data';
-import { acceptChance, addRep, demandF, expense, growthF, income, partsRate, payMult, price, repLoss } from './economy';
+import { acceptChance, addRep, demandF, expense, growthF, income, partsRate, payMult, price, repLoss, wage } from './economy';
 import { randomEvent, requeue } from './events';
 import { checkMissions, milestones } from './missions';
 import { endDay, goHard } from './screens';
@@ -81,7 +81,7 @@ export function mechRate(m: Mech, job?: JobKey): number {
 }
 const canWork = (b: Bay): boolean => available(b) && !!b.mech && !b.car && !(b.sick! > 0) && !(b.rest! > 0);
 
-export const trainCost = (m: Mech): number => m.lvl * 600 * (S.up.skole ? 0.5 : 1);
+export const trainCost = (m: Mech): number => (m.lvl === 1 ? 14000 : 35000) * (S.up.skole ? 0.5 : 1);
 export function train(idx: number): void {
   const m = cur().bays[idx]?.mech;
   if (!m || m.lvl >= 3 || S.money < trainCost(m)) return;
@@ -372,7 +372,7 @@ function finishCar(L: Loc, b: Bay, idx: number, c: Car, m: Mech): void {
   S.today.jobs[c.job] = (S.today.jobs[c.job] || 0) + 1;
   if (S.up.vask) { const v = S.up.vaskrobot ? 130 : 60; income('Vask', v); total += v; }
   m.jobs = (m.jobs || 0) + 1;
-  if (S.up.skole && m.lvl === 1 && m.jobs >= 15) { m.lvl = 2; toast(`🎓 ${m.name} har lært nok på opplæringssenteret og er nå fagarbeider!${where(L)}`, 'good'); }
+  if (S.up.skole && m.lvl === 1 && m.jobs >= 15) { m.lvl = 2; toast(`🎓 ${m.name} har lært nok på opplæringssenteret og er nå fagarbeider! Ny lønn: ${kr(wage(m))}/dag.${where(L)}`, 'good'); }
   if (S.up.app) S.rep = Math.min(5, S.rep + 0.02);
   if (S.up.bilpleie && Math.random() < 0.15) { income('Bilpleie & polering', 350); total += 350; log(`✨ ${c.owner} kjøpte polering i tillegg.${where(L)}`); }
   S.served++; S.today.served++;

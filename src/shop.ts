@@ -32,66 +32,66 @@ export function shopItems(): ShopItem[] {
   const lvl = (k: LevelKey, max?: number) => max ? `nivå ${u[k]}/${max}` : `nivå ${u[k]} → ${u[k] + 1}`;
   const req = (cond: boolean, why: string): Partial<ShopItem> => cond ? {} : { ok: false, why, own: false };
   const items: ShopItem[] = [
-    { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${bays.length}/${MAX_BAYS})`, cost: Math.round(600 * Math.pow(1.5, bays.length - 1)), ok: bays.length < MAX_BAYS },
-    { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 poeng fartsbonus per nivå (avtakende samlet effekt) (nivå ${u.tools}/5)`, cost: 400 * Math.pow(2, u.tools), ok: u.tools < 5 },
-    { cat: 0, key: 'diag', n: 'Diagnoseverktøy', d: '+100 poeng fartsbonus på feilsøking (avtakende samlet effekt)', cost: 900, ok: !u.diag },
-    { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 38 % → 33 %', cost: 1300, ok: !u.lager },
-    { cat: 0, key: 'aggregat', n: 'Strømaggregat', d: 'Strømbrudd stopper ikke verkstedet', cost: 1600, ok: !u.aggregat },
-    { cat: 0, key: 'glass', n: 'Glassverksted', d: 'Låser opp frontrute-jobber', cost: 1200, ok: !u.glass },
-    { cat: 0, key: 'elbil', n: 'Elbil-sertifisering', d: 'Låser opp batterijobber på elbil', cost: 2200, ok: !u.elbil },
-    { cat: 0, key: 'lakk', n: 'Lakkboks', d: 'Låser opp skade & lakk – store jobber', cost: 3000, ok: !u.lakk },
+    { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${bays.length}/${MAX_BAYS})`, cost: Math.round(5000 * Math.pow(1.65, bays.length - 1)), ok: bays.length < MAX_BAYS },
+    { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 poeng fartsbonus per nivå (avtakende samlet effekt) (nivå ${u.tools}/5)`, cost: 1200 * Math.pow(2.2, u.tools), ok: u.tools < 5 },
+    { cat: 0, key: 'diag', n: 'Diagnoseverktøy', d: '+100 poeng fartsbonus på feilsøking (avtakende samlet effekt)', cost: 8000, ok: !u.diag },
+    { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 38 % → 33 %', cost: 12000, ok: !u.lager },
+    { cat: 0, key: 'aggregat', n: 'Strømaggregat', d: 'Strømbrudd stopper ikke verkstedet', cost: 15000, ok: !u.aggregat },
+    { cat: 0, key: 'glass', n: 'Glassverksted', d: 'Låser opp frontrute-jobber', cost: 18000, ok: !u.glass },
+    { cat: 0, key: 'elbil', n: 'Elbil-sertifisering', d: 'Låser opp batterijobber på elbil', cost: 30000, ok: !u.elbil },
+    { cat: 0, key: 'lakk', n: 'Lakkboks', d: 'Låser opp skade & lakk – store jobber', cost: 60000, ok: !u.lakk },
   ];
   for (let l = 1; l <= 3; l++) items.push({ cat: 1, local: true, key: 'hire' + l, n: `Ansett ${LEVELS[l].title.toLowerCase()}`, d: `Fart ×${LEVELS[l].speed} · lønn ${Math.round(LEVELS[l].wage * wm)} kr/dag`, cost: LEVELS[l].hire, ok: freeBay, why: 'Trenger ledig løftebukk' });
-  items.push({ cat: 1, key: 'pauserom', n: '🛋️ Pauserom', d: 'Mekanikerne blir 25 % mindre slitne og henter seg inn dobbelt så fort når de er ledige', cost: 2000, ok: !u.pauserom, own: u.pauserom });
-  items.push({ cat: 1, local: true, key: 'advisor', n: 'Servicerådgiver', d: `Kjører inn biler automatisk · lønn ${Math.round(ADVISOR_WAGE * wm)} kr/dag`, cost: 1800, ok: !L.advisor, own: L.advisor });
+  items.push({ cat: 1, key: 'pauserom', n: '🛋️ Pauserom', d: 'Mekanikerne blir 25 % mindre slitne og henter seg inn dobbelt så fort når de er ledige', cost: 10000, ok: !u.pauserom, own: u.pauserom });
+  items.push({ cat: 1, local: true, key: 'advisor', n: 'Servicerådgiver', d: `Kjører inn biler automatisk · lønn ${Math.round(ADVISOR_WAGE * wm)} kr/dag`, cost: 20000, ok: !L.advisor, own: L.advisor });
   for (const k of STAFF_KEYS) { const s = STAFF[k]; items.push({ cat: 2, key: 'staff:' + k, n: `${s.icon} ${s.n}`, d: `${s.d} · lønn ${Math.round(s.wage * wm)} kr/dag`, cost: s.hire, ok: !S.staff[k], own: !!S.staff[k] }); }
   items.push(
-    { cat: 3, key: 'coffee', n: 'Kaffemaskin & wifi', d: `Kundene venter lenger (nivå ${u.coffee}/3)`, cost: 250 * Math.pow(2, u.coffee), ok: u.coffee < 3 },
-    { cat: 3, local: true, key: 'queue', n: 'Større kundeparkering', d: `+2 plasser i køen (${qMax()} av maks 20)`, cost: Math.round(700 * Math.pow(1.7, L.queueUp)), ok: qMax() < 20 },
-    { cat: 3, key: 'laan', n: 'Lånebiler', d: 'Halvt omdømmetap når kunder gir opp', cost: 1400, ok: !u.laan },
-    { cat: 4, key: 'vask', n: 'Vaskehall', d: 'Selg vask til alle: +60 kr per bil', cost: 1500, ok: !u.vask },
-    { cat: 4, key: 'bilpleie', n: 'Bilpleie & polering', d: '15 % av kundene kjøper polering: +350 kr', cost: 2500, ok: !u.bilpleie },
-    { cat: 4, key: 'hotel', n: 'Dekkhotell', d: `+120 kr fast per dag (nivå ${u.hotel}/5)`, cost: Math.round(800 * Math.pow(1.8, u.hotel)), ok: u.hotel < 5 },
-    { cat: 4, key: 'lade', n: 'Hurtiglader for kunder', d: `+180 kr fast per dag (nivå ${u.lade}/3)`, cost: Math.round(1800 * Math.pow(1.7, u.lade)), ok: u.lade < 3 },
-    { cat: 4, key: 'proff', n: 'Proff-senter (delesalg)', d: 'Selger deler til bedrifter: 250–550 kr per dag', cost: 3000, ok: !u.proff && u.lager, own: u.proff, why: 'Krever eget delelager' },
-    { cat: 4, key: 'firma', n: 'Firmabilavtale', d: '+600 kr fast per dag og flere firmabiler – men 400 kr bot hvis en firmabil gir opp', cost: 4000, ok: !u.firma, own: u.firma },
-    { cat: 4, key: 'bruktbil', n: 'Bruktbilhall', d: 'Selger bruktbiler jevnlig (krever bruktbilselger). Noen blir reklamert.', cost: 5000, ok: !u.bruktbil, own: u.bruktbil },
-    { cat: 4, key: 'ad', n: 'Radioreklame', d: `${S.staff.marked ? '50' : '30'} % flere kunder resten av dagen`, cost: 500, ok: !u.ad, own: u.ad },
-    { cat: 3, key: 'valet', n: '🚚 Henting og levering', d: 'Vi henter og leverer bilen: +12 % pris og 10 % mer tålmodige kunder', cost: 10000, ok: !u.valet, own: u.valet },
-    { cat: 4, key: 'abo', n: '🔁 Serviceavtaler (abonnement)', d: `+250 kr fast per dag per nivå (${lvl('abo', 5)})`, cost: Math.round(8000 * Math.pow(1.5, u.abo)), ok: u.abo < 5 },
-    { cat: 4, key: 'leie', n: '🚗 Leiebilavdeling', d: `+500 kr fast per dag per nivå (${lvl('leie', 3)})`, cost: Math.round(20000 * Math.pow(1.6, u.leie)), ok: u.leie < 3 },
+    { cat: 3, key: 'coffee', n: 'Kaffemaskin & wifi', d: `Kundene venter lenger (nivå ${u.coffee}/3)`, cost: 750 * Math.pow(2, u.coffee), ok: u.coffee < 3 },
+    { cat: 3, local: true, key: 'queue', n: 'Større kundeparkering', d: `+2 plasser i køen (${qMax()} av maks 20)`, cost: Math.round(3000 * Math.pow(1.8, L.queueUp)), ok: qMax() < 20 },
+    { cat: 3, key: 'laan', n: 'Lånebiler', d: 'Halvt omdømmetap når kunder gir opp', cost: 15000, ok: !u.laan },
+    { cat: 4, key: 'vask', n: 'Vaskehall', d: 'Selg vask til alle: +60 kr per bil', cost: 20000, ok: !u.vask },
+    { cat: 4, key: 'bilpleie', n: 'Bilpleie & polering', d: '15 % av kundene kjøper polering: +350 kr', cost: 25000, ok: !u.bilpleie },
+    { cat: 4, key: 'hotel', n: 'Dekkhotell', d: `+120 kr fast per dag (nivå ${u.hotel}/5)`, cost: Math.round(5000 * Math.pow(1.8, u.hotel)), ok: u.hotel < 5 },
+    { cat: 4, key: 'lade', n: 'Hurtiglader for kunder', d: `+180 kr fast per dag (nivå ${u.lade}/3)`, cost: Math.round(12000 * Math.pow(1.7, u.lade)), ok: u.lade < 3 },
+    { cat: 4, key: 'proff', n: 'Proff-senter (delesalg)', d: 'Selger deler til bedrifter: 250–550 kr per dag', cost: 35000, ok: !u.proff && u.lager, own: u.proff, why: 'Krever eget delelager' },
+    { cat: 4, key: 'firma', n: 'Firmabilavtale', d: '+600 kr fast per dag og flere firmabiler – men 400 kr bot hvis en firmabil gir opp', cost: 25000, ok: !u.firma, own: u.firma },
+    { cat: 4, key: 'bruktbil', n: 'Bruktbilhall', d: 'Selger bruktbiler jevnlig (krever bruktbilselger). Noen blir reklamert.', cost: 100000, ok: !u.bruktbil, own: u.bruktbil },
+    { cat: 4, key: 'ad', n: 'Radioreklame', d: `${S.staff.marked ? '50' : '30'} % flere kunder resten av dagen`, cost: 1500, ok: !u.ad, own: u.ad },
+    { cat: 3, key: 'valet', n: '🚚 Henting og levering', d: 'Vi henter og leverer bilen: +12 % pris og 10 % mer tålmodige kunder', cost: 60000, ok: !u.valet, own: u.valet },
+    { cat: 4, key: 'abo', n: '🔁 Serviceavtaler (abonnement)', d: `+250 kr fast per dag per nivå (${lvl('abo', 5)})`, cost: Math.round(30000 * Math.pow(1.6, u.abo)), ok: u.abo < 5 },
+    { cat: 4, key: 'leie', n: '🚗 Leiebilavdeling', d: `+500 kr fast per dag per nivå (${lvl('leie', 3)})`, cost: Math.round(80000 * Math.pow(1.7, u.leie)), ok: u.leie < 3 },
 
     // 🤖 Smart teknologi
-    { cat: 5, key: 'booking', n: '📅 Digital timebestilling', d: `Kundene venter 15 % lenger per nivå (${lvl('booking', 3)})`, cost: 3000 * Math.pow(2, u.booking), ok: u.booking < 3 },
-    { cat: 5, key: 'ai', n: '🧠 AI-diagnose', d: `+10 poeng fartsbonus per nivå (avtakende samlet effekt) (${lvl('ai', 3)})`, cost: 6000 * Math.pow(2, u.ai), ok: u.ai < 3, ...req(u.diag, 'Krever diagnoseverktøy') },
-    { cat: 5, key: 'autodeler', n: '📦 Automatisk delebestilling', d: `Varekost −2 prosentpoeng per nivå, nå ${Math.round(partsRate() * 100)} % (${lvl('autodeler', 3)})`, cost: Math.round(5000 * Math.pow(1.8, u.autodeler)), ok: u.autodeler < 3, ...req(u.lager, 'Krever eget delelager') },
-    { cat: 5, key: 'dekkrobot', n: '🦾 Dekkskiftrobot', d: '+200 poeng fartsbonus på dekkskift (avtakende samlet effekt)', cost: 8000, ok: !u.dekkrobot, own: u.dekkrobot, ...req(u.hotel >= 1 || u.dekkrobot, 'Krever dekkhotell') },
-    { cat: 5, key: 'vaskrobot', n: '🫧 Vaskerobot', d: 'Vask gir 130 kr per bil i stedet for 60', cost: 7000, ok: !u.vaskrobot, own: u.vaskrobot, ...req(u.vask || u.vaskrobot, 'Krever vaskehall') },
-    { cat: 5, key: 'skole', n: '🎓 Opplæringssenter', d: 'Kurs 50 % billigere, og lærlinger blir fagarbeidere av seg selv etter 15 biler', cost: 9000, ok: !u.skole, own: u.skole },
-    { cat: 5, key: 'app', n: '📱 Kundeapp', d: 'Flere VIP-kunder og mer omdømme per fornøyd kunde', cost: 12000, ok: !u.app, own: u.app, ...req(u.booking >= 1 || u.app, 'Krever digital timebestilling') },
-    { cat: 5, key: 'sol', n: '☀️ Solcelleanlegg', d: '+300 kr/dag i strømsalg, og strømbrudd stopper ikke verkstedet', cost: 15000, ok: !u.sol, own: u.sol },
+    { cat: 5, key: 'booking', n: '📅 Digital timebestilling', d: `Kundene venter 15 % lenger per nivå (${lvl('booking', 3)})`, cost: 15000 * Math.pow(2, u.booking), ok: u.booking < 3 },
+    { cat: 5, key: 'ai', n: '🧠 AI-diagnose', d: `+10 poeng fartsbonus per nivå (avtakende samlet effekt) (${lvl('ai', 3)})`, cost: 35000 * Math.pow(2, u.ai), ok: u.ai < 3, ...req(u.diag, 'Krever diagnoseverktøy') },
+    { cat: 5, key: 'autodeler', n: '📦 Automatisk delebestilling', d: `Varekost −2 prosentpoeng per nivå, nå ${Math.round(partsRate() * 100)} % (${lvl('autodeler', 3)})`, cost: Math.round(25000 * Math.pow(1.8, u.autodeler)), ok: u.autodeler < 3, ...req(u.lager, 'Krever eget delelager') },
+    { cat: 5, key: 'dekkrobot', n: '🦾 Dekkskiftrobot', d: '+200 poeng fartsbonus på dekkskift (avtakende samlet effekt)', cost: 90000, ok: !u.dekkrobot, own: u.dekkrobot, ...req(u.hotel >= 1 || u.dekkrobot, 'Krever dekkhotell') },
+    { cat: 5, key: 'vaskrobot', n: '🫧 Vaskerobot', d: 'Vask gir 130 kr per bil i stedet for 60', cost: 70000, ok: !u.vaskrobot, own: u.vaskrobot, ...req(u.vask || u.vaskrobot, 'Krever vaskehall') },
+    { cat: 5, key: 'skole', n: '🎓 Opplæringssenter', d: 'Kurs 50 % billigere, og lærlinger blir fagarbeidere av seg selv etter 15 biler', cost: 80000, ok: !u.skole, own: u.skole },
+    { cat: 5, key: 'app', n: '📱 Kundeapp', d: 'Flere VIP-kunder og mer omdømme per fornøyd kunde', cost: 65000, ok: !u.app, own: u.app, ...req(u.booking >= 1 || u.app, 'Krever digital timebestilling') },
+    { cat: 5, key: 'sol', n: '☀️ Solcelleanlegg', d: '+300 kr/dag i strømsalg, og strømbrudd stopper ikke verkstedet', cost: 120000, ok: !u.sol, own: u.sol },
 
     // 🏆 Prestisje
-    { cat: 6, key: 'sponsor', n: '⚽ Sponsor lokalt fotballag', d: `+5 % kunder og litt omdømme hver dag per nivå (${lvl('sponsor', 3)})`, cost: 4000 * Math.pow(2, u.sponsor), ok: u.sponsor < 3 },
-    { cat: 6, key: 'racing', n: '🏎️ Racerteam', d: 'Kjører løp hver kveld: 35 % sjanse for 2 500–7 000 kr i premie – ellers 900 kr i driftskostnad', cost: 25000, ok: !u.racing, own: u.racing },
-    { cat: 6, key: 'showroom', n: '🛋️ Showroom & kundelounge', d: 'Kundene venter 20 % lenger og betaler 5 % mer', cost: 30000, ok: !u.showroom, own: u.showroom },
-    { cat: 6, key: 'hytte', n: '🏔️ Firmahytte', d: 'Gladere ansatte: færre sykdomsdager og færre som sier opp', cost: 35000, ok: !u.hytte, own: u.hytte },
-    { cat: 6, key: 'museum', n: '🏛️ Veteranbilmuseum', d: '+1 000 kr/dag i billettinntekter', cost: 60000, ok: !u.museum, own: u.museum, ...req(S.locs.length >= 2 || u.museum, 'Krever to lokasjoner') },
+    { cat: 6, key: 'sponsor', n: '⚽ Sponsor lokalt fotballag', d: `+5 % kunder og litt omdømme hver dag per nivå (${lvl('sponsor', 3)})`, cost: 20000 * Math.pow(2, u.sponsor), ok: u.sponsor < 3 },
+    { cat: 6, key: 'racing', n: '🏎️ Racerteam', d: 'Kjører løp hver kveld: 35 % sjanse for 2 500–7 000 kr i premie – ellers 900 kr i driftskostnad', cost: 150000, ok: !u.racing, own: u.racing },
+    { cat: 6, key: 'showroom', n: '🛋️ Showroom & kundelounge', d: 'Kundene venter 20 % lenger og betaler 5 % mer', cost: 180000, ok: !u.showroom, own: u.showroom },
+    { cat: 6, key: 'hytte', n: '🏔️ Firmahytte', d: 'Gladere ansatte: færre sykdomsdager og færre som sier opp', cost: 250000, ok: !u.hytte, own: u.hytte },
+    { cat: 6, key: 'museum', n: '🏛️ Veteranbilmuseum', d: '+1 000 kr/dag i billettinntekter', cost: 400000, ok: !u.museum, own: u.museum, ...req(S.locs.length >= 2 || u.museum, 'Krever to lokasjoner') },
 
     // ♾️ Uendelig forbedring
-    { cat: 7, key: 'lean', n: '⚙️ Lean-effektivisering', d: `+4 poeng fartsbonus (avtakende samlet effekt) og −4 % administrasjonskostnader (${lvl('lean')})`, cost: Math.round(4000 * Math.pow(1.3, u.lean)), ok: true },
-    { cat: 7, key: 'premium', n: '💎 Premiumservice', d: `+3 % pris på alle jobber (${lvl('premium')})`, cost: Math.round(5000 * Math.pow(1.3, u.premium)), ok: true },
-    { cat: 7, key: 'brand', n: '📣 Merkevarebygging', d: `+3 % flere kunder (${lvl('brand')})`, cost: Math.round(4500 * Math.pow(1.3, u.brand)), ok: true },
+    { cat: 7, key: 'lean', n: '⚙️ Lean-effektivisering', d: `+4 poeng fartsbonus (avtakende samlet effekt) og −4 % administrasjonskostnader (${lvl('lean')})`, cost: Math.round(20000 * Math.pow(1.4, u.lean)), ok: true },
+    { cat: 7, key: 'premium', n: '💎 Premiumservice', d: `+3 % pris på alle jobber (${lvl('premium')})`, cost: Math.round(30000 * Math.pow(1.4, u.premium)), ok: true },
+    { cat: 7, key: 'brand', n: '📣 Merkevarebygging', d: `+3 % flere kunder (${lvl('brand')})`, cost: Math.round(25000 * Math.pow(1.4, u.brand)), ok: true },
   );
 
   // 📍 Ekspansjon: kjøp nye steder og egne lokaler
   const next = LOCS[S.locs.length];
-  if (next && next.price) items.push({ cat: 8, key: 'loc', n: `🏗️ Kjøp verksted på ${next.name}`, d: `Nytt sted med én løftebukk og en lærling · husleie ${kr(next.rent || 0)}/dag`, cost: next.price, ok: true });
+  if (next && next.price) items.push({ cat: 8, key: 'loc', n: `🏗️ Kjøp verksted på ${next.name}`, d: `Nytt sted med én løftebukk og en lærling · husleie ${kr(next.rent || 0)}/dag, i tillegg til lønn og øvrig drift`, cost: next.price, ok: true });
   else items.push({ cat: 8, key: 'loc', n: '🏗️ Alle lokasjoner er åpnet', d: 'Du eier hele kjeden!', cost: 0, ok: false, own: true });
-  if (S.hard) items.push({ cat: 8, key: 'ownHQ', n: '🔑 Kjøp hovedlokalet', d: 'Slipp storverksted-husleien på 500 kr per dag', cost: 40000, ok: !u.ownHQ, own: u.ownHQ });
+  if (S.hard) items.push({ cat: 8, key: 'ownHQ', n: '🔑 Kjøp hovedlokalet', d: 'Slipp husleie på 1 500 kr/dag. Eiendomsdrift: 600 kr/dag før prisstigning', cost: 300000, ok: !u.ownHQ, own: u.ownHQ });
   S.locs.slice(1).forEach((Lc, i) => {
     const rent = LOCS[i + 1].rent || 0;
-    items.push({ cat: 8, key: 'own:' + Lc.name, n: `🔑 Kjøp lokalene på ${Lc.name}`, d: `Slipp husleien på ${kr(rent)} per dag`, cost: rent * 50, ok: !u.owned[Lc.name], own: !!u.owned[Lc.name] });
+    items.push({ cat: 8, key: 'own:' + Lc.name, n: `🔑 Kjøp lokalene på ${Lc.name}`, d: `Slipp husleie på ${kr(rent)}/dag. Eiendomsdrift: 600 kr/dag før prisstigning`, cost: rent * 100, ok: !u.owned[Lc.name], own: !!u.owned[Lc.name] });
   });
 
   for (const equipment of EQUIPMENT_COSTS) {

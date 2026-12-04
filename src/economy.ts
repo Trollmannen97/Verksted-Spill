@@ -55,7 +55,7 @@ export const wagesStaff = (): number =>
 
 export function rents(): [string, number][] {
   const r: [string, number][] = [];
-  if (S.hard && !S.up.ownHQ) r.push(['storverksted', 500]);
+  if (S.hard && !S.up.ownHQ) r.push(['storverksted', 1500]);
   S.locs.slice(1).forEach((L, i) => { if (!S.up.owned[L.name]) r.push([L.name, LOCS[i + 1].rent || 0]); });
   return r.map(([n, a]) => [n, Math.round(a * inflation())]);
 }
@@ -104,8 +104,12 @@ function realCostItems(rev: number, wages: number): [string, number][] {
   // Faste driftskostnader (stiger med prisstigning)
   const sp = S.spot || 1;
   out.push([`Strøm og oppvarming (${sp.toFixed(2).replace('.', ',')} kr/kWh)`, bays * 20 * sp * inf * (S.up.sol ? 0.5 : 1)]);
+  out.push(['Renhold og sikkerhet', (S.hard ? 500 : 40) * lok * inf]);
+  out.push(['HMS, kontroll og sertifisering', (S.hard ? 750 : 50) * lok * inf]);
+  const owned = (S.up.ownHQ ? 1 : 0) + S.locs.slice(1).filter(L => S.up.owned[L.name]).length;
+  if (owned) out.push(['Eiendomsdrift og kommunale avgifter', owned * 600 * inf]);
   out.push(['Forsikring', (40 * lok + 10 * bays) * inf]);
-  if (people) out.push(['IT-systemer og lisenser', people * 10 * inf]);
+  if (people) out.push(['IT-systemer og lisenser', people * 40 * inf]);
   out.push(['Vedlikehold av løftebukker', bays * 10 * inf]);
   if (S.today.served) out.push(['Avfall og miljøgebyr', S.today.served * 12]);
   if (S.today.paidJobs) out.push(['Forbruksmateriell', S.today.paidJobs * CONSUMABLES_PER_REPAIR]);

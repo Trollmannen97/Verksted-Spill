@@ -43,7 +43,7 @@ export function openAccounts(): void {
     <p>Til overskudd: ${forecast.repairsNeeded === null ? 'reparasjonsmarginen er for lav' : `ca. ${forecast.repairsNeeded} ekstra reparasjoner`}. Estimatet bruker dagens gjennomsnittlige reparasjonsinntekt, eller normaljobb hvis ingen er fullført. Fremtidige kunder, hendelser, racingresultater og oppdragsbonuser er ikke medregnet. Delesalg bruker gjennomsnittsinntekt.</p>
     ${ledgerHtml(S.led, true)}
     <p class="note">Ved dagens slutt bokføres faste kostnader på ca. ${kr(fixedCosts())} (lønn, arbeidsgiveravgift, husleie) og faste inntekter på ca. ${kr(fixedIncome())}.
-    I tillegg kommer driftskostnader på ca. ${kr(realCostEst())} så langt i dag: feriepenger, pensjon, strøm, forsikring, IT, garanti, kortgebyrer, forbruksmateriell og utstyrsdrift${S.hard ? ', kjedeavgift, bonus' : ''} og administrasjon (${pct(overheadRate(sum(S.led.inc) + fixedIncome()))} % av omsetningen – øker jo større du blir). Prisstigning: +${Math.round((inflation() - 1) * 100)} % på faste kostnader.</p>
+    I tillegg kommer driftskostnader på ca. ${kr(realCostEst())} så langt i dag: feriepenger, pensjon, strøm, forsikring, IT, garanti, kortgebyrer, forbruksmateriell, utstyrsdrift, renhold, sikkerhet, HMS og eventuell eiendomsdrift${S.hard ? ', kjedeavgift, bonus' : ''} og administrasjon (${pct(overheadRate(sum(S.led.inc) + fixedIncome()))} % av omsetningen – øker jo større du blir). Prisstigning: +${Math.round((inflation() - 1) * 100)} % på faste kostnader.</p>
     <h4>Historikk – resultat etter skatt</h4>
     ${h.length ? `<div class="bars">${h.map(x => `<div class="bc" title="Dag ${x.day}: ${kr(x.net)}"><i class="${x.net >= 0 ? 'p' : 'n'}" style="height:${Math.abs(x.net) / max * 100}%"></i></div>`).join('')}</div>
     <div class="barlbl">${h.map(x => `<span>${x.day}</span>`).join('')}</div>
@@ -99,7 +99,7 @@ export function goHard(): void {
       <li>🚗 25 % flere biler i køen</li>
       <li>😠 Sure kunder koster mer omdømme</li>
       <li>💼 Lønnsoppgjør: +125 % lønn mot lite verksted</li>
-      <li>🏢 Husleie: 500 kr per dag</li>
+      <li>🏢 Husleie: 1 500 kr per dag</li>
       <li>🎲 Hendelser kommer oftere – og oftere dårlige</li>
       <li>💰 Til gjengjeld: alle jobber betaler 25 % mer</li>
     </ul>

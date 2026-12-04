@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { fresh, setState, S, load, save } from '../src/state.ts';
-import { spawnCar, assign, tick, maintain, setWorkMode, staffNight, upgradeSpeed, answerAsk, answerFault } from '../src/game.ts';
+import { spawnCar, assign, tick, maintain, setWorkMode, staffNight, train, upgradeSpeed, answerAsk, answerFault } from '../src/game.ts';
 import { available, CUSTOMERS, warrantyRisk } from '../src/workshop.ts';
 import { acceptChance, bookDayEnd, dayForecast, partsRate, wage, wagesStaff } from '../src/economy.ts';
 import { dayReport } from '../src/report.ts';
-import { JOBS, LEVELS, STAFF, ADVISOR_WAGE } from '../src/data.ts';
+import { JOBS, LEVELS, LOCS, STAFF, ADVISOR_WAGE } from '../src/data.ts';
 import { shopItems, buy } from '../src/shop.ts';
 const element = () => ({ style: {}, classList: { toggle() {}, add() {} }, children: [], prepend() {}, querySelectorAll: () => [], innerHTML: '', getBoundingClientRect: () => ({left: 0, top: 0, width: 0}), appendChild() {}, remove() {} });
 globalThis.document = { querySelector: () => element(), getElementById: () => null, createElement: element, body: element() };
@@ -106,11 +106,11 @@ try {
   const feesForecast=dayForecast();bookDayEnd();
   assert.equal(S.money,feesForecast.cash);
   assert.equal(S.led.exp['Forbruksmateriell'],60);
-  assert.equal(S.led.exp['Utstyrsdrift – Diagnoseverktøy'],Math.round(80*2*1.13));
-  assert.equal(S.led.exp['Utstyrsdrift – Lakkboks'],Math.round(240*2*1.13));
-  assert.equal(S.led.exp['Utstyrsdrift – Vaskehall'],Math.round(100*2*1.13));
-  assert.equal(S.led.exp['Utstyrsdrift – Dekkskiftrobot'],Math.round(160*2*1.13));
-  assert.equal(S.led.exp['Utstyrsdrift – Vaskerobot'],Math.round(140*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Diagnoseverktøy'],Math.round(300*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Lakkboks'],Math.round(1200*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Vaskehall'],Math.round(400*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Dekkskiftrobot'],Math.round(650*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Vaskerobot'],Math.round(500*2*1.13));
   reset();bookDayEnd();assert.equal(S.led.exp['Forbruksmateriell'],undefined);assert.equal(S.led.exp['Utstyrsdrift – Diagnoseverktøy'],undefined);
 
   // Forecast must match real settlement, including loans, rent, tax and passive income.
@@ -123,9 +123,25 @@ try {
     assert.equal(S.led.tax, forecast.tax);
     assert.equal(dayReport().length >= 6, true);
   }
-  reset(); S.money = 30000; step(1); assert.equal(S.locs.length, 1, 'no automatic location');
-  assert.equal(shopItems().find(i => i.key === 'loc').cost, 30000);
+  reset(); S.money = 199999; step(1); assert.equal(S.locs.length, 1, 'no automatic location');
+  assert.deepEqual(LOCS.slice(1).map(L=>L.price),[200000,400000,700000,1000000]);
+  buy('loc'); assert.equal(S.locs.length,1,'cannot expand without enough cash'); assert.equal(S.money,199999);
+  S.money=200000;assert.equal(shopItems().find(i => i.key === 'loc').cost, 200000);
   buy('loc'); assert.equal(S.locs.length, 2); assert.equal(S.money, 0);
+  assert.equal(shopItems().find(i => i.key === 'loc').cost,400000);
+  reset();S.hard=false;assert.equal(wage({lvl:3}),3000);S.hard=true;assert.equal(wage({lvl:3}),6750);
+  reset();S.money=13999;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,1);
+  S.money=14000;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,2);assert.equal(S.money,0);
+  S.money=35000;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,3);assert.equal(S.money,0);
+  reset();S.locs[0].bays[0].mech=null;S.money=49999;buy('hire3');assert.equal(S.locs[0].bays[0].mech,null);
+  S.money=50000;buy('hire3');assert.equal(S.locs[0].bays[0].mech.lvl,3);assert.equal(S.money,0);
+
+  reset();S.day=14;S.up.ownHQ=true;
+  const propertyForecast=dayForecast();bookDayEnd();assert.equal(S.money,propertyForecast.cash);
+  assert.equal(S.led.exp['Husleie storverksted'],undefined);
+  assert.equal(S.led.exp['Eiendomsdrift og kommunale avgifter'],Math.round(600*1.13));
+  assert.equal(S.led.exp['Renhold og sikkerhet'],Math.round(500*1.13));
+  assert.equal(S.led.exp['HMS, kontroll og sertifisering'],Math.round(750*1.13));
   reset(); S.locs[0].bays[0].wear = 91; S.locs[0].bays[0].mode = 'careful'; save();
   const restored = load(); assert.equal(restored.locs[0].bays[0].wear, 91); assert.equal(restored.locs[0].bays[0].mode, 'careful');
   const legacy = fresh(); delete legacy.locs[0].bays[0].wear; delete legacy.today.workSeconds;
