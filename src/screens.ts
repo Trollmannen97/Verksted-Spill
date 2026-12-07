@@ -1,6 +1,6 @@
 // Modalvinduer: bank, regnskap, dagsoppgjør, storverksted, ny lokasjon, valg og velkomst.
 
-import { HARD_AT, LOAN_RATE, NAMES, type LocDef } from './data';
+import { BANKRUPTCY_LIMIT, HARD_AT, LOAN_RATE, NAMES, type LocDef } from './data';
 import {
   bookDayEnd, dayForecast, borrow, creditLimit, fixedCosts, fixedIncome, inflation, installment,
   overheadRate, realCostEst, repay, taxRate,
@@ -138,7 +138,7 @@ export function endDay(): void {
   S.hist.push({ day: S.day, inc, exp, tax: led.tax, net, cash: S.money, operatingRevenue: operatingRevenue(), report });
   if (S.hist.length > 30) S.hist.shift();
   const t = S.today;
-  const bankrupt = S.money < -1000;
+  const bankrupt = S.money < BANKRUPTCY_LIMIT;
   showModal(`
     <h3>${bankrupt ? '💸 Konkurs!' : `Dag ${S.day} ferdig`}</h3>
     <p>🚗 ${t.served} biler fikset · 😠 ${t.lost} kunder dro</p>
@@ -173,7 +173,7 @@ function nextDay(): void {
 export function showWelcome(): void {
   showModal(`<h3>Velkommen, verkstedsjef! 🔧</h3>
     <p>Du har overtatt et lite verksted med én løftebukk og lærlingen Ola.</p>
-    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>💰 Du bestemmer timeprisen selv: høy pris gir mer per bil, men færre kunder.<br>🔍 Mekanikerne finner av og til skjulte feil – ring kunden, eller ti stille og håp det går bra.<br>⚡ Mekanikere blir slitne og tregere utover dagen. Gi dem pause eller bonus, ellers kan de bli syke eller si opp.<br>🔩 Hver jobb koster deler (38 % av prisen før lagerfordeler) og 20 kr i forbruksmateriell per betalt reparasjon.<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under −1 000 kr!</p>
+    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>💰 Du bestemmer timeprisen selv: høy pris gir mer per bil, men færre kunder.<br>🔍 Mekanikerne finner av og til skjulte feil – ring kunden, eller ti stille og håp det går bra.<br>⚡ Mekanikere blir slitne og tregere utover dagen. Gi dem pause eller bonus, ellers kan de bli syke eller si opp.<br>🔩 Hver jobb koster deler (38 % av prisen før lagerfordeler) og 20 kr i forbruksmateriell per betalt reparasjon.<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under ${kr(BANKRUPTCY_LIMIT)} etter dagsoppgjøret!</p>
     <p>🛠️ Vedlikehold løftebukker før slitasjen når 100 %. Velg normal, grundig eller hurtigjobb før bilen kjøres inn. Drosjer har dårlig tid; bedriftskunder er prissensitive. Følg estimatet for dagsoppgjøret over verkstedet.</p>
     <p class="note">Mellomrom = pause. Spillet lagres automatisk etter hver dag.</p>
     <button class="btn" id="mok">Åpne verkstedet</button>`);

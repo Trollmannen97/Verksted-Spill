@@ -1,3 +1,4 @@
+import { BANKRUPTCY_LIMIT } from '../src/data.ts';
 import assert from 'node:assert/strict';
 import { fresh,setState,S } from '../src/state.ts';
 import { tick,assign,answerAsk,answerFault,maintain,rest } from '../src/game.ts';
@@ -19,7 +20,7 @@ for(let seed=1;seed<=30;seed++){
    if(L.queue.length)assign(L.queue[0].id);
    tick(.25);
   }
-  if(S.money< -1000)break;
+  if(S.money< BANKRUPTCY_LIMIT)break;
   const items=shopItems();
   if(S.up.tools<1 && S.money>=2200)buy('tools');
   else if(S.up.coffee<1 && S.money>=1750)buy('coffee');
@@ -28,7 +29,7 @@ for(let seed=1;seed<=30;seed++){
    if(S.money>=lift.cost+2000){buy('lift');buy('hire1');}
   }else if(S.up.tools<3){const tool=items.find(i=>i.key==='tools');if(S.money>=tool.cost+2000)buy('tools');}
  }
- const alive=S.money>=-1000;survivors+=+alive;grew+=+(alive&&S.locs[0].bays.length>=2);
+ const alive=S.money>=BANKRUPTCY_LIMIT;survivors+=+alive;grew+=+(alive&&S.locs[0].bays.length>=2);
  outcomes.push({seed,day:S.day,cash:Math.round(S.money),bays:S.locs[0].bays.length,hard:S.hard,tools:S.up.tools});
 }
 console.log(JSON.stringify({survivors,grew,averageCash:Math.round(outcomes.reduce((a,x)=>a+x.cash,0)/30),examples:outcomes.slice(0,5)},null,2));

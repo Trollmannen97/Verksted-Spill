@@ -5,13 +5,13 @@ import { available, CUSTOMERS, warrantyRisk } from '../src/workshop.ts';
 import { acceptChance, bookDayEnd, dayForecast, partsRate, wage, wagesStaff } from '../src/economy.ts';
 import { averageRevenue, growthStage, operatingRevenue } from '../src/growth.ts';
 import { dayReport } from '../src/report.ts';
-import { JOBS, LEVELS, LOCS, STAFF, ADVISOR_WAGE } from '../src/data.ts';
+import { JOBS, LEVELS, LOCS, STAFF, ADVISOR_WAGE, SAVE_KEY } from '../src/data.ts';
 import { endDay } from '../src/screens.ts';
 import { shopItems, buy } from '../src/shop.ts';
 const element = () => ({ style: {}, classList: { toggle() {}, add() {} }, children: [], prepend() {}, querySelectorAll: () => [], innerHTML: '', getBoundingClientRect: () => ({left: 0, top: 0, width: 0}), appendChild() {}, remove() {} });
 globalThis.document = { querySelector: () => element(), getElementById: () => null, createElement: element, body: element() };
 const storage = new Map();
-globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v) };
+globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v), removeItem: k => storage.delete(k) };
 const originalRandom = Math.random;
 Math.random = () => 0.99;
 function reset() { setState(fresh()); S.hard = true; S.hist = [{day:0,inc:60000,exp:0,tax:0,net:60000,cash:0}]; S.ev = 1e6; S.locs[0].spawn = 1e6; }
@@ -179,5 +179,19 @@ try {
   const legacy = fresh(); delete legacy.locs[0].bays[0].wear; delete legacy.today.workSeconds;
   setState(legacy); save(); const migrated = load(); assert.equal(migrated.locs[0].bays[0].wear, 0); assert.equal(migrated.today.workSeconds, 0);
   reset(); S.locs[0].bays[0].mech.fatigue = 75; staffNight(); assert.equal(S.locs[0].bays[0].mech.fatigue, 25);
+  // Exercise the real day settlement and save handling at the bankruptcy boundary.
+  for (const balance of [-3000, -10000, -10001]) {
+    setState(fresh());
+    S.money += balance - dayForecast().cash;
+    save(); assert.ok(storage.has(SAVE_KEY));
+    endDay(); assert.equal(S.money,balance);
+    if (balance >= -10000) {
+      assert.equal(S.day,2,'negative cash within the limit must allow another day');
+      assert.equal(JSON.parse(storage.get(SAVE_KEY)).money,balance,'progress must be saved');
+    } else {
+      assert.equal(S.day,1,'bankruptcy stops day progression');
+      assert.equal(storage.has(SAVE_KEY),false,'bankruptcy clears the save');
+    }
+  }
   console.log('Bestått: vedlikehold, kundetyper, arbeidskvalitet, dagsoppgjør, rapporter, lokasjonskjøp og eldre lagringer.');
 } finally { Math.random = originalRandom; }

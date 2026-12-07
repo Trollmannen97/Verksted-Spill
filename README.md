@@ -12,7 +12,7 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 - Mekanikerne finner av og til skjulte feil. Ring kunden for å selge reparasjonen, eller ti stille og risiker at bilen kommer tilbake som gratis garantijobb.
 - Mekanikere blir slitne og tregere når de jobber. Gi dem ☕ pause eller 💰 bonus. Utslitte mekanikere kan bli syke, gjøre slurv eller si opp hvis humøret blir for dårlig.
 - Ved slutten av hver dag betaler du lønn, arbeidsgiveravgift, husleie og skatt.
-- Går kassa under −1 000 kr, går du konkurs.
+- Går kassa under −10 000 kr etter dagsoppgjøret, går du konkurs. Nøyaktig −10 000 kr er tillatt.
 
 ## Nye driftsvalg
 - **Vedlikehold:** Løftebukker slites mens de brukes. Ved 80 % anbefales vedlikehold; ved 100 % stopper bukken. Vedlikehold koster 150 kr, stanser arbeidet i 10 sekunder og nullstiller slitasjen. Slitasje følger lagringen mellom dager.

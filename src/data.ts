@@ -3,6 +3,7 @@
 export const DAY_LEN = 90;
 export const SAVE_KEY = 'verkstedsjef-v1';
 export const HARD_AT = 10000;
+export const BANKRUPTCY_LIMIT = -10000;
 export const AGA = 0.141; // arbeidsgiveravgift
 export const MAX_BAYS = 10;
 export const LOAN_RATE = 0.015;
