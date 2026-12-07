@@ -11,6 +11,7 @@ import { floatAt, log, toast } from './ui';
 import { $, kr, pick, rnd } from './util';
 import { available, customer, MAINTENANCE_COST, MAINTENANCE_TIME, MODES, wear, workMode, warrantyRisk } from './workshop';
 import type { CustomerKind, WorkMode } from './types';
+import { growthStage } from './growth';
 
 // ---------- kunder ----------
 export function spawnCar(forceJob: JobKey | null, vip: boolean, L: Loc = cur()): Car | null {
@@ -26,7 +27,7 @@ export function spawnCar(forceJob: JobKey | null, vip: boolean, L: Loc = cur()):
   if (!vip && S.up.app && Math.random() < 0.06) vip = true;
   let patience = (22 + S.up.coffee * 8 + rnd(0, 8)) * (1 + 0.15 * S.up.booking) * (S.up.valet ? 1.1 : 1) * (S.up.showroom ? 1.2 : 1);
   if (vip) patience *= 0.6;
-  if (S.hard) patience *= 0.7;
+  patience *= 1 - 0.3 * growthStage();
   const fleet = !vip && S.up.firma && Math.random() < 0.25;
   const customerKind: CustomerKind = fleet ? 'business' : pick(['private', 'private', 'private', 'taxi', 'business'] as const);
   const car: Car = {
@@ -48,7 +49,7 @@ function spawnInterval(): number {
   const dayF = Math.max(0.45, 1 - (S.day - 1) * 0.05);
   const ad = S.up.ad ? (S.staff.marked ? 0.5 : 0.7) : 1;
   return rnd(4, 8) * dayF / repF * (S.rush ? 0.7 : 1) * (S.fx.snow > 0 ? 0.45 : 1)
-    * (S.hard ? 0.75 : 1) * ad * (S.staff.marked ? 0.8 : 1) * growthF()
+    * (1 - 0.25 * growthStage()) * ad * (S.staff.marked ? 0.8 : 1) * growthF()
     / (1 + 0.03 * S.up.brand) / (1 + 0.05 * S.up.sponsor) * demandF();
 }
 
@@ -171,7 +172,7 @@ export function tick(dt: number): void {
   if (S.time >= DAY_LEN) return endDay();
   S.ev -= dt;
   if (S.ev <= 0) {
-    S.ev = (S.hard ? rnd(15, 30) : rnd(25, 45)) / Math.sqrt(S.locs.length);
+    S.ev = rnd(25 - 10 * growthStage(), 45 - 15 * growthStage()) / Math.sqrt(S.locs.length);
     if (S.time > 5 && S.time < DAY_LEN - 6) randomEvent();
   }
 }
@@ -194,7 +195,7 @@ function tickLoc(L: Loc, dt: number): void {
     c.patience -= dt * (S.fx.grumpy > 0 ? 2 : 1);
     if (c.patience <= 0) {
       L.queue.splice(i, 1);
-      S.rep = Math.max(0, S.rep - repLoss(S.hard ? 0.4 : 0.25) * customer(c).reputation * (c.warranty ? 2 : 1));
+      S.rep = Math.max(0, S.rep - repLoss(0.25 + 0.15 * growthStage()) * customer(c).reputation * (c.warranty ? 2 : 1));
       S.today.lost++;
       if (c.warranty) toast(`😡 ${c.owner} ventet forgjeves på garantireparasjonen og skal anmelde dere.${where(L)}`, 'bad');
       else if (c.fleet) { expense('Kontraktsbot firmaavtale', 400); toast(`🏢 En firmabil ga opp${where(L)}. Kontraktsbot: 400 kr.`, 'bad'); }
@@ -268,7 +269,7 @@ const isWorking = (b: Bay): boolean => !!b.car && !(b.car.stuck! > 0) && !b.car.
 function tire(L: Loc, b: Bay, m: Mech, dt: number): void {
   const f = fatigue(m);
   if (b.rest! > 0) m.fatigue = clamp100(f - dt * 6);
-  else if (isWorking(b)) m.fatigue = clamp100(f + dt * 0.85 * (S.hard ? 1.2 : 1) * (S.up.pauserom ? 0.75 : 1));
+  else if (isWorking(b)) m.fatigue = clamp100(f + dt * 0.85 * (1 + 0.2 * growthStage()) * (S.up.pauserom ? 0.75 : 1));
   else m.fatigue = clamp100(f - dt * 0.6 * (S.up.pauserom ? 2 : 1));
   // Helt utslitte mekanikere kan bli syke
   if (f > 85 && Math.random() < dt * 0.006 * (S.up.hytte ? 0.5 : 1)) {
@@ -412,7 +413,7 @@ function carSale(): void {
     expense('Reklamasjon bruktbil', loss);
     toast(`🤝 Reklamasjon! Kunden fant feil på ${model}en vi solgte. Det kostet ${kr(loss)}.`, 'bad');
   } else {
-    const p = rnd(500, 1800) * (S.hard ? 1.2 : 1);
+    const p = rnd(500, 1800) * (1 + 0.2 * growthStage());
     income('Bruktbilsalg (margin)', p);
     toast(`🤝 Solgte en brukt ${model} med ${kr(p)} i fortjeneste!`, 'good');
     S.done.sold = (S.done.sold || 0) + 1;

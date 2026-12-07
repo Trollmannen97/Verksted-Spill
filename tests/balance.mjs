@@ -10,13 +10,19 @@ globalThis.document = {querySelector:()=>el(),createElement:el,getElementById:()
 const originalRandom = Math.random;
 const results = [];
 try {
-  for (const large of [false,true]) {
+  for (const scenario of ['new-start','threshold-before','threshold-after','day14-three-workshops']) {
+    const large=scenario==='day14-three-workshops';
     const days=[];
     for(let seed=1; seed<=30; seed++) {
       let value=seed; Math.random=()=>{value=(Math.imul(value,1664525)+1013904223)>>>0;return value/4294967296;};
       setState(fresh());
+      if(scenario.startsWith('threshold-')) {
+        S.day=5;S.money=0;S.life=10000;S.rep=3;S.up.tools=1;S.hard=scenario==='threshold-after';
+        S.hist=[{day:4,inc:2000,exp:1000,tax:220,net:780,cash:10000}];
+      }
       if(large) {
         S.day=14;S.money=400000;S.life=1000000;S.hard=true;S.rep=5;S.price=1.3;
+        S.hist=[{day:13,inc:720230,exp:658740,tax:9223,net:52267,cash:400000}];
         S.locs.push(newLoc('Lillestrøm','Kari'),newLoc('Ryen','Per'));
         S.locs.forEach(L=>{L.advisor=true;L.queueUp=7;L.bays=Array.from({length:10},(_,i)=>({mech:{name:'Mekaniker '+i,lvl:3},car:null}));});
         Object.assign(S.up,{tools:5,ai:3,lean:15,premium:10,brand:10,coffee:3,booking:3,autodeler:3,hotel:5,lade:3,
@@ -36,7 +42,7 @@ try {
       days.push({revenue,cost,net,served:S.today.served,lost:S.today.lost});
     }
     const avg=k=>Math.round(days.reduce((a,d)=>a+d[k],0)/days.length);
-    results.push({scenario:large?'day14-three-workshops':'new-start',revenue:avg('revenue'),cost:avg('cost'),net:avg('net'),served:avg('served'),lost:avg('lost'),profitableDays:days.filter(d=>d.net>0).length});
+    results.push({scenario,revenue:avg('revenue'),cost:avg('cost'),net:avg('net'),served:avg('served'),lost:avg('lost'),profitableDays:days.filter(d=>d.net>0).length});
   }
   console.log(JSON.stringify(results,null,2));
 }finally {Math.random=originalRandom;}

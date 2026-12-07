@@ -57,7 +57,7 @@ export interface Mission {
   job?: JobKey; long?: boolean; done?: boolean; failed?: boolean;
 }
 
-export interface DayRecord { day: number; inc: number; exp: number; tax: number; net: number; cash: number; report?: string[] }
+export interface DayRecord { day: number; inc: number; exp: number; tax: number; net: number; cash: number; operatingRevenue?: number; report?: string[] }
 
 export interface Effects { blackout: number; grumpy: number; boost: number; snow: number }
 

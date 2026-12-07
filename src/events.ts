@@ -7,6 +7,7 @@ import { S, markDirty, qMax, where } from './state';
 import type { Car, Loc } from './types';
 import { log, toast } from './ui';
 import { kr, pick, rnd } from './util';
+import { growthStage } from './growth';
 
 interface GameEvent {
   /** Relativ sannsynlighet. */
@@ -122,7 +123,7 @@ export function randomEvent(): void {
   for (const e of EVENTS) {
     if (!e.ok(L)) continue;
     let w = e.w;
-    if (e.bad) w *= (S.hard ? 2 : 1) * (S.staff.leder ? 0.5 : 1);
+    if (e.bad) w *= (1 + growthStage()) * (S.staff.leder ? 0.5 : 1);
     pool.push([e, w]); total += w; // desimalvekter, så halvering virker også på sjeldne hendelser
   }
   let r = Math.random() * total;

@@ -12,6 +12,7 @@ import type { Ledger } from './types';
 import { bankOpen, hideModal, modalOpen, setBankOpen, showModal, toast } from './ui';
 import { $, kr, pct, pick, sum } from './util';
 import { dayReport, reportHtml } from './report';
+import { averageRevenue, growthStage, operatingRevenue, GROWTH_START, GROWTH_FULL } from './growth';
 
 const onOk = (fn: () => void = hideModal): void => { $('#mok').onclick = fn; };
 
@@ -39,6 +40,7 @@ export function openAccounts(): void {
   const h = S.hist.slice(-14), max = Math.max(1, ...h.map(x => Math.abs(x.net)));
   showModal(`<h3>📊 Regnskap</h3>
     <h4>Dag ${S.day} så langt</h4>
+    <p>Vekstnivå: ${Math.round(growthStage() * 100)} %. Gjennomsnittlig dagsomsetning: ${kr(averageRevenue())}. Veksttillegg starter ved ${kr(GROWTH_START)} og er fulle ved ${kr(GROWTH_FULL)}. Satsene holdes stabile gjennom dagen.</p>
     <p>Hvis dagen avsluttes nå: ca. <b>${kr(forecast.cash)}</b> i kassa etter gjenstående kostnader, faste inntekter, renter, avdrag og skatt. Anslått resultat etter skatt: ${kr(forecast.net)}.</p>
     <p>Til overskudd: ${forecast.repairsNeeded === null ? 'reparasjonsmarginen er for lav' : `ca. ${forecast.repairsNeeded} ekstra reparasjoner`}. Estimatet bruker dagens gjennomsnittlige reparasjonsinntekt, eller normaljobb hvis ingen er fullført. Fremtidige kunder, hendelser, racingresultater og oppdragsbonuser er ikke medregnet. Delesalg bruker gjennomsnittsinntekt.</p>
     ${ledgerHtml(S.led, true)}
@@ -93,15 +95,13 @@ export function choice(title: string, text: string, opts: ChoiceOpt[]): void {
 export function goHard(): void {
   S.hard = true; markDirty(); save();
   showModal(`<h3>🔥 Storverksted!</h3>
-    <p>Du har passert ${kr(HARD_AT)} i egenkapital. Ryktet har spredt seg, og nå kommer de store kundene – men alt blir tøffere:</p>
+    <p>Du har passert ${kr(HARD_AT)} i egenkapital og låst opp storverksted. Kostnadene følger nå omsetningen gradvis.</p>
     <ul>
-      <li>⏳ Kundene er kravstore: 30 % kortere tålmodighet</li>
-      <li>🚗 25 % flere biler i køen</li>
-      <li>😠 Sure kunder koster mer omdømme</li>
-      <li>💼 Lønnsoppgjør: +125 % lønn mot lite verksted</li>
-      <li>🏢 Husleie: 1 500 kr per dag</li>
-      <li>🎲 Hendelser kommer oftere – og oftere dårlige</li>
-      <li>💰 Til gjengjeld: alle jobber betaler 25 % mer</li>
+      <li>Ingen veksttillegg før gjennomsnittlig dagsomsetning passerer ${kr(GROWTH_START)}.</li>
+      <li>Tilleggene øker jevnt frem til ${kr(GROWTH_FULL)} i gjennomsnittlig dagsomsetning.</li>
+      <li>Ved full vekst: inntil +125 % lønn, 1 500 kr i hovedleie og 11 % kjedeavgift og resultatbonus.</li>
+      <li>Flere kunder, kundekrav, hendelser og inntil 25 % høyere betaling innføres i samme tempo.</li>
+      <li>De siste tre avsluttede dagene bestemmer nivået. Oppdragsbonuser, tips, premiepenger og lån teller ikke.</li>
     </ul>
     <button class="btn" id="mok">Bring it on! 💪</button>`);
   onOk();
@@ -135,7 +135,7 @@ export function endDay(): void {
   const night = staffNight();
   const led = S.led, inc = sum(led.inc), exp = sum(led.exp), net = inc - exp - led.tax;
   const report = dayReport();
-  S.hist.push({ day: S.day, inc, exp, tax: led.tax, net, cash: S.money, report });
+  S.hist.push({ day: S.day, inc, exp, tax: led.tax, net, cash: S.money, operatingRevenue: operatingRevenue(), report });
   if (S.hist.length > 30) S.hist.shift();
   const t = S.today;
   const bankrupt = S.money < -1000;

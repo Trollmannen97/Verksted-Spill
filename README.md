@@ -22,11 +22,11 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 - **Dagsrapport:** Oppgjøret forklarer lønn, kapasitetsbruk, vedlikehold, garanti, køtap, investeringer og endring fra gårsdagens resultat. Siste rapport kan også leses i regnskapet. Eldre lagringer støttes.
 
 ## Strammere økonomi
-- Grunnlønn per dag: lærling 150 kr, fagarbeider 1 000 kr og mester 3 000 kr. I storverksted er lønna 2,25 × grunnlønn: en mester får 6 750 kr før arbeidsgiveravgift, feriepenger og pensjon.
+- Grunnlønn per dag: lærling 150 kr, fagarbeider 1 000 kr og mester 3 000 kr. Ved fullt vekstnivå er lønna 2,25 × grunnlønn: en mester får da 6 750 kr før arbeidsgiveravgift, feriepenger og pensjon. Mellom grunnnivå og fullt vekstnivå øker lønna gradvis.
 - Ansettelse koster 1 000 / 15 000 / 50 000 kr for lærling, fagarbeider og mester. Kurs koster 14 000 kr til fagarbeider og 35 000 kr til mester før eventuell skolerabatt.
-- Løftebukker koster fra 5 000 kr med stigende pris per bukk. Utstyr, kontoransatte, automatisering, inntektskilder og prestisjeprosjekter krever vesentlig større investeringer. Butikken viser gjeldende priser og lønn.
-- Hovedlokalet har 1 500 kr i dagsleie som storverksted. Nye lokasjoner har 3 500–8 000 kr i dagsleie før prisstigning. Kjøp av egne lokaler krever 300 000 kr for hovedlokalet eller 100 ganger dagsleien for andre lokasjoner.
-- Renhold og sikkerhet koster 40 kr per lokasjon/dag i lite verksted, 500 kr i storverksted. HMS, kontroll og sertifisering koster henholdsvis 50 og 750 kr. Egne lokaler utløser 600 kr i eiendomsdrift og kommunale avgifter per lokasjon/dag. Prisstigning kommer i tillegg, også når lokalene eies.
+- Den første ekstra løftebukken på hovedverkstedet koster 2 000 kr som startpris. Senere bukker følger ordinær stigende prising (tredje bukk: 8 250 kr). Utstyr, kontoransatte, automatisering, inntektskilder og prestisjeprosjekter krever vesentlig større investeringer. Butikken viser gjeldende priser og lønn.
+- Hovedlokalets dagsleie øker gradvis fra 0 til 1 500 kr med vekstnivået. Nye lokasjoner har 3 500–8 000 kr i dagsleie før prisstigning. Kjøp av egne lokaler krever 300 000 kr for hovedlokalet eller 100 ganger dagsleien for andre lokasjoner.
+- Renhold og sikkerhet øker gradvis fra 40 til 500 kr per lokasjon/dag. HMS, kontroll og sertifisering øker gradvis fra 50 til 750 kr. Egne lokaler utløser 600 kr i eiendomsdrift og kommunale avgifter per lokasjon/dag. Prisstigning kommer i tillegg, også når lokalene eies.
 - Tilleggsarbeid fra både kundeønsker og skjulte feil betaler 25 % mindre og krever 25 % mer arbeid enn før.
 - Delekostnader er økt med 5 prosentpoeng på alle nivåer: 38 % normalt, 33 % med delelager og 27 % med delelager og maksimal automatisk bestilling.
 - Forbruksmateriell koster 20 kr per fullført, betalt reparasjon og bokføres ved dagsoppgjøret. Garantijobber utløser ikke denne avgiften.
@@ -36,7 +36,10 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 
 ## Underveis
 - 🎲 Tilfeldige hendelser: strømbrudd, influencere, VIP-kunder, bokettersyn og mer.
-- 🔥 Ved 10 000 kr i egenkapital (kasse minus gjeld) blir du storverksted, og alt blir tøffere.
+- 🔥 Ved 10 000 kr i egenkapital låses storverksted opp. Det utløser ikke lenger et umiddelbart kostnadshopp.
+- Vekstnivået følger gjennomsnittlig driftsomsetning fra de siste tre avsluttede dagene. Tillegg starter over 6 000 kr/dag og øker jevnt til fullt nivå ved 60 000 kr/dag. Oppdragsbonuser, tips og racingpremier holdes utenfor; lån og sparepenger påvirker ikke nivået.
+- Lønnstillegg, hovedleie, kjedeavgift, resultatbonus, renhold og HMS følger vekstnivået. Kundetålmodighet, tilstrømming, omdømmetap, tretthet, hendelser og prisbonus endres i samme tempo. Nivået er fast gjennom dagen og kan også falle når omsetningen går ned.
+- Regnskapet og dagsrapporten viser vekstnivået. Eldre lagringer får samme ordning automatisk; når gammel historikk mangler separat driftsomsetning, brukes historisk totalinntekt som overgangsgrunnlag.
 - 📍 Flere verksteder kjøpes i butikken under Ekspansjon. Lillestrøm koster 200 000 kr, Ryen 400 000 kr, Fornebu 700 000 kr og Økern 1 000 000 kr. Alle åpne steder må driftes samtidig.
 
 ## Taster
@@ -55,6 +58,7 @@ Spillet er skrevet i TypeScript og bygges med [Vite](https://vite.dev).
 ```bash
 npm install      # første gang
 npm run dev      # utviklingsserver med automatisk oppdatering
+npm run progression # 30 sammenhengende dager med forsiktig oppgradering
 npm run balance  # kontrollerte balansesimuleringer for ny start og tre verksteder
 npm test         # spillregler, økonomi og kompatibilitet med lagringer
 npm run check    # typesjekk

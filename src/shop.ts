@@ -29,10 +29,11 @@ const isLevel = (k: string): k is LevelKey => (LEVEL_KEYS as readonly string[]).
 export function shopItems(): ShopItem[] {
   const L = cur(), bays = L.bays, u = S.up, wm = wageMult();
   const freeBay = bays.some(b => !b.mech);
+  const starterLift = S.locs.length === 1 && bays.length === 1;
   const lvl = (k: LevelKey, max?: number) => max ? `nivå ${u[k]}/${max}` : `nivå ${u[k]} → ${u[k] + 1}`;
   const req = (cond: boolean, why: string): Partial<ShopItem> => cond ? {} : { ok: false, why, own: false };
   const items: ShopItem[] = [
-    { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${bays.length}/${MAX_BAYS})`, cost: Math.round(5000 * Math.pow(1.65, bays.length - 1)), ok: bays.length < MAX_BAYS },
+    { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${bays.length}/${MAX_BAYS})${starterLift ? ' · Startpris på første ekstra løftebukk' : ''}`, cost: starterLift ? 2000 : Math.round(5000 * Math.pow(1.65, bays.length - 1)), ok: bays.length < MAX_BAYS },
     { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 poeng fartsbonus per nivå (avtakende samlet effekt) (nivå ${u.tools}/5)`, cost: 1200 * Math.pow(2.2, u.tools), ok: u.tools < 5 },
     { cat: 0, key: 'diag', n: 'Diagnoseverktøy', d: '+100 poeng fartsbonus på feilsøking (avtakende samlet effekt)', cost: 8000, ok: !u.diag },
     { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 38 % → 33 %', cost: 12000, ok: !u.lager },
@@ -88,7 +89,7 @@ export function shopItems(): ShopItem[] {
   const next = LOCS[S.locs.length];
   if (next && next.price) items.push({ cat: 8, key: 'loc', n: `🏗️ Kjøp verksted på ${next.name}`, d: `Nytt sted med én løftebukk og en lærling · husleie ${kr(next.rent || 0)}/dag, i tillegg til lønn og øvrig drift`, cost: next.price, ok: true });
   else items.push({ cat: 8, key: 'loc', n: '🏗️ Alle lokasjoner er åpnet', d: 'Du eier hele kjeden!', cost: 0, ok: false, own: true });
-  if (S.hard) items.push({ cat: 8, key: 'ownHQ', n: '🔑 Kjøp hovedlokalet', d: 'Slipp husleie på 1 500 kr/dag. Eiendomsdrift: 600 kr/dag før prisstigning', cost: 300000, ok: !u.ownHQ, own: u.ownHQ });
+  if (S.hard) items.push({ cat: 8, key: 'ownHQ', n: '🔑 Kjøp hovedlokalet', d: 'Slipp gradvis hovedleie på inntil 1 500 kr/dag. Eiendomsdrift: 600 kr/dag før prisstigning', cost: 300000, ok: !u.ownHQ, own: u.ownHQ });
   S.locs.slice(1).forEach((Lc, i) => {
     const rent = LOCS[i + 1].rent || 0;
     items.push({ cat: 8, key: 'own:' + Lc.name, n: `🔑 Kjøp lokalene på ${Lc.name}`, d: `Slipp husleie på ${kr(rent)}/dag. Eiendomsdrift: 600 kr/dag før prisstigning`, cost: rent * 100, ok: !u.owned[Lc.name], own: !!u.owned[Lc.name] });

@@ -3,6 +3,7 @@
 import { ADVISOR_WAGE, AGA, CONSUMABLES_PER_REPAIR, EQUIPMENT_COSTS, LEVELS, LOAN_RATE, LOCS, STAFF, STAFF_KEYS } from './data';
 import { S, allBays } from './state';
 import { customer } from './workshop';
+import { growthStage } from './growth';
 import type { Car, Mech } from './types';
 import { toast, log } from './ui';
 import { kr, pct, rnd, sum } from './util';
@@ -41,12 +42,12 @@ export const demandF = (): number => Math.pow(price(), 1.6);
 /** Sjansen for at kunden sier ja til en ekstra reparasjon du ringer om. */
 export const acceptChance = (c?: Car): number => Math.max(0.2, Math.min(0.95, 0.8 - (price() - 1) * 0.9 + (S.rep - 3) * 0.05 + (c ? customer(c).acceptance : 0)));
 export function payMult(): number {
-  return price() * (0.7 + S.rep * 0.1) * (S.hard ? 1.25 : 1) * (S.staff.admin ? 1.08 : 1)
+  return price() * (0.7 + S.rep * 0.1) * (1 + 0.25 * growthStage()) * (S.staff.admin ? 1.08 : 1)
     * (S.up.valet ? 1.12 : 1) * (S.up.showroom ? 1.05 : 1) * (1 + 0.03 * S.up.premium);
 }
 
 // ---------- lønn og faste kostnader ----------
-export const wageMult = (): number => S.hard ? 2.25 : 1;
+export const wageMult = (): number => 1 + 1.25 * growthStage();
 export const wage = (m: Mech): number => Math.round(LEVELS[m.lvl].wage * wageMult());
 export const wagesMech = (): number => allBays().reduce((s, b) => s + (b.mech ? wage(b.mech) : 0), 0);
 export const wagesStaff = (): number =>
@@ -55,7 +56,7 @@ export const wagesStaff = (): number =>
 
 export function rents(): [string, number][] {
   const r: [string, number][] = [];
-  if (S.hard && !S.up.ownHQ) r.push(['storverksted', 1500]);
+  if (growthStage() > 0 && !S.up.ownHQ) r.push(['storverksted', 1500 * growthStage()]);
   S.locs.slice(1).forEach((L, i) => { if (!S.up.owned[L.name]) r.push([L.name, LOCS[i + 1].rent || 0]); });
   return r.map(([n, a]) => [n, Math.round(a * inflation())]);
 }
@@ -91,9 +92,10 @@ function realCostItems(rev: number, wages: number): [string, number][] {
   if (rev > 0) {
     out.push(['Kortgebyrer og betaling (1,5 %)', rev * 0.015]);
     out.push([`Garanti og reklamasjoner (${S.staff.verksm ? 1 : 2} %)`, rev * (S.staff.verksm ? 0.01 : 0.02)]);
-    if (S.hard) {
-      out.push(['Kjedeavgift og merkevarekrav (3 %)', rev * 0.03]);
-      out.push(['Resultatbonus ansatte (8 %)', rev * 0.08]);
+    const stage = growthStage();
+    if (stage > 0) {
+      out.push([`Kjedeavgift og merkevarekrav (${pct(0.03 * stage)} %)`, rev * 0.03 * stage]);
+      out.push([`Resultatbonus ansatte (${pct(0.08 * stage)} %)`, rev * 0.08 * stage]);
     }
     const oh = overheadRate(rev);
     if (oh * rev >= 1) out.push([`Administrasjon, IT og ledelse (${pct(oh)} %)`, rev * oh]);
@@ -104,8 +106,8 @@ function realCostItems(rev: number, wages: number): [string, number][] {
   // Faste driftskostnader (stiger med prisstigning)
   const sp = S.spot || 1;
   out.push([`Strøm og oppvarming (${sp.toFixed(2).replace('.', ',')} kr/kWh)`, bays * 20 * sp * inf * (S.up.sol ? 0.5 : 1)]);
-  out.push(['Renhold og sikkerhet', (S.hard ? 500 : 40) * lok * inf]);
-  out.push(['HMS, kontroll og sertifisering', (S.hard ? 750 : 50) * lok * inf]);
+  out.push(['Renhold og sikkerhet', (40 + 460 * growthStage()) * lok * inf]);
+  out.push(['HMS, kontroll og sertifisering', (50 + 700 * growthStage()) * lok * inf]);
   const owned = (S.up.ownHQ ? 1 : 0) + S.locs.slice(1).filter(L => S.up.owned[L.name]).length;
   if (owned) out.push(['Eiendomsdrift og kommunale avgifter', owned * 600 * inf]);
   out.push(['Forsikring', (40 * lok + 10 * bays) * inf]);
@@ -187,7 +189,7 @@ export function dayForecast() {
   const averageRevenue = S.today.paidJobs ? S.today.repairRevenue / S.today.paidJobs : 240 * payMult();
   const averageParts = S.today.paidJobs ? S.today.repairParts / S.today.paidJobs : averageRevenue * partsRate();
   const contribution = averageRevenue * (1 - 0.015 - (S.staff.verksm ? 0.01 : 0.02)
-    - (S.hard ? 0.11 : 0) - overheadRate(revenue)) - averageParts - 12 - CONSUMABLES_PER_REPAIR;
+    - (0.11 * growthStage()) - overheadRate(revenue)) - averageParts - 12 - CONSUMABLES_PER_REPAIR;
   return { closingCosts, tax, debtPayment, beforeTax, net: beforeTax - tax,
     cash: S.money + fixedIncome() - closingCosts - tax - debtPayment,
     repairsNeeded: contribution > 0 ? Math.ceil(Math.max(0, -beforeTax) / contribution) : null };

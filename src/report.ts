@@ -1,11 +1,13 @@
 // Dagsrapporten bruker faktiske registreringer; estimater vises i regnskapet.
 import { S } from './state';
+import { averageRevenue, growthStage } from './growth';
 import { kr, sum } from './util';
 
 export function dayReport(): string[] {
   const t = S.today, led = S.led, previous = S.hist.at(-1);
   const net = sum(led.inc) - sum(led.exp) - led.tax;
   const report: string[] = [];
+  if (S.hard) report.push(`Vekstnivå: ${Math.round(growthStage()*100)} %. Dagens veksttillegg var basert på ${kr(averageRevenue())} i gjennomsnittlig dagsomsetning fra de siste avsluttede dagene.`);
   if (previous) {
     const difference = net - previous.net;
     report.push(`Resultatet er ${kr(Math.abs(difference))} ${difference >= 0 ? 'bedre' : 'svakere'} enn i går. Inntektene endret seg med ${kr(sum(led.inc) - previous.inc)}, kostnadene med ${kr(sum(led.exp) - previous.exp)} og skatten med ${kr(led.tax - previous.tax)}.`);

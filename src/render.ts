@@ -10,6 +10,7 @@ import { makeLong, mProg, newDaily } from './missions';
 import { CATS, shopItems, shopTab, type ShopItem } from './shop';
 import { S, clearDirty, cur, qMax } from './state';
 import { $, kr } from './util';
+import { growthStage } from './growth';
 
 function stars(r: number): string {
   const full = Math.round(r * 2) / 2;
@@ -93,6 +94,7 @@ export function render(): void {
   renderShop();
 
   $('#hard').style.display = S.hard ? 'inline-block' : 'none';
+  $('#hard').textContent = `🔥 Storverksted · vekst ${Math.round(growthStage() * 100)} %`;
   $('#tabs').style.display = S.locs.length > 1 ? 'flex' : 'none';
   $('#tabs').innerHTML = S.locs.length > 1 ? S.locs.map((Lc, i) =>
     `<button class="tab ${i === S.cur ? 'on' : ''}" id="tab-${i}" data-loc="${i}"><kbd>${i + 1}</kbd> 📍 ${Lc.name} <span class="cnt">0</span></button>`).join('') : '';

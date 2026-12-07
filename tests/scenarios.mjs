@@ -3,8 +3,10 @@ import { fresh, setState, S, load, save } from '../src/state.ts';
 import { spawnCar, assign, tick, maintain, setWorkMode, staffNight, train, upgradeSpeed, answerAsk, answerFault } from '../src/game.ts';
 import { available, CUSTOMERS, warrantyRisk } from '../src/workshop.ts';
 import { acceptChance, bookDayEnd, dayForecast, partsRate, wage, wagesStaff } from '../src/economy.ts';
+import { averageRevenue, growthStage, operatingRevenue } from '../src/growth.ts';
 import { dayReport } from '../src/report.ts';
 import { JOBS, LEVELS, LOCS, STAFF, ADVISOR_WAGE } from '../src/data.ts';
+import { endDay } from '../src/screens.ts';
 import { shopItems, buy } from '../src/shop.ts';
 const element = () => ({ style: {}, classList: { toggle() {}, add() {} }, children: [], prepend() {}, querySelectorAll: () => [], innerHTML: '', getBoundingClientRect: () => ({left: 0, top: 0, width: 0}), appendChild() {}, remove() {} });
 globalThis.document = { querySelector: () => element(), getElementById: () => null, createElement: element, body: element() };
@@ -12,7 +14,7 @@ const storage = new Map();
 globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k,v) => storage.set(k,v) };
 const originalRandom = Math.random;
 Math.random = () => 0.99;
-function reset() { setState(fresh()); S.hard = true; S.ev = 1e6; S.locs[0].spawn = 1e6; }
+function reset() { setState(fresh()); S.hard = true; S.hist = [{day:0,inc:60000,exp:0,tax:0,net:60000,cash:0}]; S.ev = 1e6; S.locs[0].spawn = 1e6; }
 function step(seconds) { for (let t = 0; t < seconds; t += 0.25) tick(0.25); }
 try {
   reset();
@@ -66,6 +68,36 @@ try {
       assert.equal(S.today.warrantyJobs, 1); assert.ok(S.led.exp['Garantiarbeid (deler)'] > 0);
     }
   }
+
+  // The cash milestone alone must not change a small workshop's costs or customers.
+  setState(fresh()); S.money=10000; S.hist=[{day:1,inc:2000,exp:0,tax:0,net:2000,cash:10000}];
+  const normalWage=wage({lvl:1}), normalForecast=dayForecast();
+  tick(0.25); assert.equal(S.hard,true);assert.equal(growthStage(),0);
+  assert.equal(wage({lvl:1}),normalWage);assert.equal(dayForecast().cash,normalForecast.cash);
+  const record = value => ({day:1,inc:value,exp:0,tax:0,net:value,cash:0});
+  for(const [revenue,expected] of [[0,0],[6000,0],[33000,0.5],[60000,1],[100000,1]]) {
+    S.hist=[record(revenue)];assert.equal(growthStage(),expected);
+    assert.equal(wage({lvl:3}),Math.round(3000*(1+1.25*expected)));
+  }
+  S.hist=[record(6000),record(33000),record(60000)];assert.equal(growthStage(),0.5);
+  S.hist.unshift(record(1000000));assert.equal(growthStage(),0.5,'use only three most recent days');
+  S.hist=[{...record(100000),operatingRevenue:2000}];assert.equal(growthStage(),0,'ignore historical bonuses');
+  S.led.inc={Verksted:2000,Oppdragsbonus:50000,Tips:300,'Premiepenger racing':5000};assert.equal(operatingRevenue(),2000);
+  const stage=growthStage();S.money=999999;S.debt=50000;S.led.inc.Verksted=500000;
+  assert.equal(growthStage(),stage,'cash, debt and intraday revenue cannot alter wage rates');
+  S.hist=[record(33000)];S.led.inc={Verksted:10000};
+  const middle=dayForecast();bookDayEnd();assert.equal(S.money,middle.cash);assert.equal(S.led.tax,middle.tax);
+  assert.equal(S.led.exp['Husleie storverksted'],750);
+  save();setState(load());assert.equal(growthStage(),0.5,'growth survives reload');
+
+  // Settlement stores operating revenue, excluding one-off rewards, for the next day.
+  setState(fresh());S.money=100000;S.hard=true;S.hist=[record(2000)];
+  S.led.inc={Verksted:60000,Oppdragsbonus:50000,Tips:300};endDay();
+  assert.equal(S.hist.at(-1).operatingRevenue,60000);assert.equal(S.day,2);
+  assert.ok(Math.abs(growthStage()-(31000-6000)/54000)<1e-10);
+  setState(fresh());assert.equal(shopItems().find(i=>i.key==='lift').cost,2000);
+  S.money=3000;buy('lift');buy('hire1');assert.equal(S.money,0);assert.equal(S.locs[0].bays.length,2);
+  assert.equal(shopItems().find(i=>i.key==='lift').cost,8250,'later lift prices retained');
 
   // Both kinds of extra work take 25% longer and pay 25% less than before.
   reset(); Math.random = () => 0;

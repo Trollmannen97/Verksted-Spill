@@ -9,7 +9,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "node tests/run.mjs",
-    "balance": "node tests/run.mjs tests/balance.mjs"
+    "balance": "node tests/run.mjs tests/balance.mjs",
+    "progression": "node tests/run.mjs tests/progression.mjs"
   },
   "devDependencies": {
     "typescript": "7.0.2",
