@@ -37,3 +37,7 @@ Det store dag-14-scenarioet har historikk med høy omsetning og fullt vekstnivå
 Før endringen var tallene ved 0 % henholdsvis 582, 1 141 og 920 kr, og ved 100 % −2 567, −3 178 og −6 594 kr. Fullt vekstnivå med én bukk har en høy fast kostnadsbelastning; det er en kontrollert sammenligning, ikke et vanlig vekstforløp. Få kunder eller lite krevende jobber kan fortsatt gjøre en lærling til et bedre valg enn en dyr mester.
 
 Dag-14-scenarioet med tre verksteder og 30 mestere gir nå omtrent 126 161 kr i overskudd av 745 134 kr i omsetning, cirka 17 % nettomargin. Startscenarioene og lærlingstrategien i `npm run progression` beholder sine tidligere resultater. Konkursgrensen er fortsatt −10 000 kr.
+
+## Lavere kostnader for rådgiver og spesialutstyr
+
+Etter at rådgiverlønn er redusert til 400–900 kr/dag og drift av diagnoseverktøy og lakkboks til 100 og 600 kr/dag per lokasjon, gir dag-14-scenarioet omtrent 130 670 kr i overskudd av 745 134 kr i omsetning (rundt 18 % nettomargin). Startscenarioene beholder resultatene sine. Bemanningstesten beholder rekkefølgen der kvalifisert bemanning gir bedre resultat når kapasiteten trengs. Kjøpsprisene for rådgiver, delebestilling og opplæringssenter er også redusert; disse investeringene utføres ikke i dag-14-scenarioet.

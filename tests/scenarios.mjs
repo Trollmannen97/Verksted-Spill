@@ -161,12 +161,25 @@ try {
   const feesForecast=dayForecast();bookDayEnd();
   assert.equal(S.money,feesForecast.cash);
   assert.equal(S.led.exp['Forbruksmateriell'],60);
-  assert.equal(S.led.exp['Utstyrsdrift – Diagnoseverktøy'],Math.round(300*2*1.13));
-  assert.equal(S.led.exp['Utstyrsdrift – Lakkboks'],Math.round(1200*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Diagnoseverktøy'],Math.round(100*2*1.13));
+  assert.equal(S.led.exp['Utstyrsdrift – Lakkboks'],Math.round(600*2*1.13));
   assert.equal(S.led.exp['Utstyrsdrift – Vaskehall'],Math.round(400*2*1.13));
   assert.equal(S.led.exp['Utstyrsdrift – Dekkskiftrobot'],Math.round(650*2*1.13));
   assert.equal(S.led.exp['Utstyrsdrift – Vaskerobot'],Math.round(500*2*1.13));
   reset();bookDayEnd();assert.equal(S.led.exp['Forbruksmateriell'],undefined);assert.equal(S.led.exp['Utstyrsdrift – Diagnoseverktøy'],undefined);
+
+  // Discounted investments charge the intended amount and keep the existing effects.
+  reset();S.up.lager=true;S.money=105000;
+  for(const cost of [15000,30000,60000]) {
+    assert.equal(shopItems().find(i=>i.key==='autodeler').cost,cost);buy('autodeler');
+  }
+  assert.equal(S.money,0);assert.equal(S.up.autodeler,3);assert.equal(partsRate(),0.27);
+  S.money=1000000;buy('autodeler');assert.equal(S.up.autodeler,3);assert.equal(S.money,1000000);
+  reset();S.hard=false;S.money=10000;buy('advisor');assert.equal(S.money,0);assert.equal(S.locs[0].advisor,true);
+  assert.equal(wagesStaff(),400);S.hard=true;assert.equal(wagesStaff(),900);
+  const advisorForecast=dayForecast();bookDayEnd();assert.equal(S.led.exp['Lønn kontor og ledelse'],900);assert.equal(S.money,advisorForecast.cash);
+  reset();S.money=50000;buy('skole');assert.equal(S.money,0);assert.equal(S.up.skole,true);
+  const apprentice=S.locs[0].bays[0].mech;S.money=4500;train(0);assert.equal(apprentice.lvl,2);assert.equal(S.money,0);
 
   // Forecast must match real settlement, including loans, rent, tax and passive income.
   Math.random = () => 0.99;

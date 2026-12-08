@@ -45,7 +45,7 @@ export function shopItems(): ShopItem[] {
   ];
   for (let l = 1; l <= 3; l++) items.push({ cat: 1, local: true, key: 'hire' + l, n: `Ansett ${LEVELS[l].title.toLowerCase()}`, d: `Fart ×${LEVELS[l].speed}${l >= 2 ? ` · +${Math.round((specialistSpeed(l,'brems')-1)*100)} % fart på bremser, feilsøking, lakk og elbil · ${Math.round((1-skillQuality(l))*100)} % lavere risiko for slurv` : ''} · lønn ${kr(wage({name: '', lvl: l}))}/dag · totalt ca. ${kr(employmentCost(wage({name: '', lvl: l})))}/dag med arbeidsgiverkostnader`, cost: LEVELS[l].hire, ok: freeBay, why: 'Trenger ledig løftebukk' });
   items.push({ cat: 1, key: 'pauserom', n: '🛋️ Pauserom', d: 'Mekanikerne blir 25 % mindre slitne og henter seg inn dobbelt så fort når de er ledige', cost: 10000, ok: !u.pauserom, own: u.pauserom });
-  items.push({ cat: 1, local: true, key: 'advisor', n: 'Servicerådgiver', d: `Kjører inn biler automatisk · lønn ${Math.round(ADVISOR_WAGE * wm)} kr/dag · totalt ca. ${kr(employmentCost(Math.round(ADVISOR_WAGE * wm)))}/dag med arbeidsgiverkostnader`, cost: 20000, ok: !L.advisor, own: L.advisor });
+  items.push({ cat: 1, local: true, key: 'advisor', n: 'Servicerådgiver', d: `Kjører inn biler automatisk · lønn ${Math.round(ADVISOR_WAGE * wm)} kr/dag · totalt ca. ${kr(employmentCost(Math.round(ADVISOR_WAGE * wm)))}/dag med arbeidsgiverkostnader`, cost: 10000, ok: !L.advisor, own: L.advisor });
   for (const k of STAFF_KEYS) { const s = STAFF[k]; items.push({ cat: 2, key: 'staff:' + k, n: `${s.icon} ${s.n}`, d: `${s.d} · lønn ${Math.round(s.wage * wm)} kr/dag · totalt ca. ${kr(employmentCost(Math.round(s.wage * wm)))}/dag med arbeidsgiverkostnader`, cost: s.hire, ok: !S.staff[k], own: !!S.staff[k] }); }
   items.push(
     { cat: 3, key: 'coffee', n: 'Kaffemaskin & wifi', d: `Kundene venter lenger (nivå ${u.coffee}/3)`, cost: 750 * Math.pow(2, u.coffee), ok: u.coffee < 3 },
@@ -66,10 +66,10 @@ export function shopItems(): ShopItem[] {
     // 🤖 Smart teknologi
     { cat: 5, key: 'booking', n: '📅 Digital timebestilling', d: `Kundene venter 15 % lenger per nivå (${lvl('booking', 3)})`, cost: 15000 * Math.pow(2, u.booking), ok: u.booking < 3 },
     { cat: 5, key: 'ai', n: '🧠 AI-diagnose', d: `+10 poeng fartsbonus per nivå (avtakende samlet effekt) (${lvl('ai', 3)})`, cost: 35000 * Math.pow(2, u.ai), ok: u.ai < 3, ...req(u.diag, 'Krever diagnoseverktøy') },
-    { cat: 5, key: 'autodeler', n: '📦 Automatisk delebestilling', d: `Varekost −2 prosentpoeng per nivå, nå ${Math.round(partsRate() * 100)} % (${lvl('autodeler', 3)})`, cost: Math.round(25000 * Math.pow(1.8, u.autodeler)), ok: u.autodeler < 3, ...req(u.lager, 'Krever eget delelager') },
+    { cat: 5, key: 'autodeler', n: '📦 Automatisk delebestilling', d: `Varekost −2 prosentpoeng per nivå, nå ${Math.round(partsRate() * 100)} % (${lvl('autodeler', 3)})`, cost: 15000 * Math.pow(2, u.autodeler), ok: u.autodeler < 3, ...req(u.lager, 'Krever eget delelager') },
     { cat: 5, key: 'dekkrobot', n: '🦾 Dekkskiftrobot', d: '+200 poeng fartsbonus på dekkskift (avtakende samlet effekt)', cost: 90000, ok: !u.dekkrobot, own: u.dekkrobot, ...req(u.hotel >= 1 || u.dekkrobot, 'Krever dekkhotell') },
     { cat: 5, key: 'vaskrobot', n: '🫧 Vaskerobot', d: 'Vask gir 130 kr per bil i stedet for 60', cost: 70000, ok: !u.vaskrobot, own: u.vaskrobot, ...req(u.vask || u.vaskrobot, 'Krever vaskehall') },
-    { cat: 5, key: 'skole', n: '🎓 Opplæringssenter', d: 'Kurs 50 % billigere, og lærlinger blir fagarbeidere av seg selv etter 15 biler', cost: 80000, ok: !u.skole, own: u.skole },
+    { cat: 5, key: 'skole', n: '🎓 Opplæringssenter', d: 'Kurs 50 % billigere, og lærlinger blir fagarbeidere av seg selv etter 15 biler', cost: 50000, ok: !u.skole, own: u.skole },
     { cat: 5, key: 'app', n: '📱 Kundeapp', d: 'Flere VIP-kunder og mer omdømme per fornøyd kunde', cost: 65000, ok: !u.app, own: u.app, ...req(u.booking >= 1 || u.app, 'Krever digital timebestilling') },
     { cat: 5, key: 'sol', n: '☀️ Solcelleanlegg', d: '+300 kr/dag i strømsalg, og strømbrudd stopper ikke verkstedet', cost: 120000, ok: !u.sol, own: u.sol },
 

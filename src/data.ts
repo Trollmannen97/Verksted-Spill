@@ -7,15 +7,15 @@ export const BANKRUPTCY_LIMIT = -10000;
 export const AGA = 0.141; // arbeidsgiveravgift
 export const MAX_BAYS = 10;
 export const LOAN_RATE = 0.015;
-export const ADVISOR_WAGE = 700;
+export const ADVISOR_WAGE = 400;
 export const BONUS = 300;
 export const CONSUMABLES_PER_REPAIR = 20;
 export const EXTRA_PAY_FACTOR = 0.75;
 export const EXTRA_WORK_FACTOR = 1.25;
 /** Daglig service, lisenser og drift per lokasjon som bruker utstyret. */
 export const EQUIPMENT_COSTS = [
-  { key: 'diag', name: 'Diagnoseverktøy', daily: 300 },
-  { key: 'lakk', name: 'Lakkboks', daily: 1200 },
+  { key: 'diag', name: 'Diagnoseverktøy', daily: 100 },
+  { key: 'lakk', name: 'Lakkboks', daily: 600 },
   { key: 'vask', name: 'Vaskehall', daily: 400 },
   { key: 'dekkrobot', name: 'Dekkskiftrobot', daily: 650 },
   { key: 'vaskrobot', name: 'Vaskerobot', daily: 500 },
