@@ -2,7 +2,7 @@
 // update() oppdaterer tall og progresjonsbarer hver frame.
 
 import { BONUS, DAY_LEN, JOBS, LEVELS, PRICE_MAX, PRICE_MIN, STAFF, STAFF_KEYS } from './data';
-import { acceptChance, demandF, fixedIncome, growthF, payMult, price, wage, wageMult } from './economy';
+import { acceptChance, demandF, fixedIncome, growthF, payMult, price, wage, employmentCost } from './economy';
 import { dayForecast } from './economy';
 import { customer, MAINTENANCE_COST, MODES, wear, workMode } from './workshop';
 import { fatigue, faultText, mechRate, moodIcon, morale, trainCost } from './game';
@@ -69,8 +69,9 @@ export function render(): void {
         <span id="maintenance-${i}"></span></div>
       <div class="work-modes" aria-label="Arbeidsmåte">${(Object.entries(MODES) as [keyof typeof MODES, typeof MODES[keyof typeof MODES]][]).map(([key, mode]) => `<button class="btn mini ${(b.mode ?? 'normal') === key ? 'on' : ''}" data-mode="${key}" data-mode-bay="${i}" ${c ? 'disabled' : ''} title="${key === 'quick' ? '25 % raskere, mer slitasje og større garantirisiko' : key === 'careful' ? '20 % tregere, lavere garantirisiko' : 'Vanlig fart og garantirisiko'}">${mode.label}</button>`).join('')}</div>
       ${m ? `<div class="mech">👷 ${m.name} <span class="lvl" title="Lønn ${wage(m)} kr/dag">${LEVELS[m.lvl].title}</span>
-        ${b.sick! > 0 ? '<span class="sick">🤒 Syk</span>' : m.lvl < 3 ? `<button class="btn train" data-train="${i}" ${S.money < trainCost(m) ? 'disabled' : ''} title="Kurs til ${LEVELS[m.lvl + 1].title.toLowerCase()}: ${kr(trainCost(m))}. Ny lønn: ${Math.round(LEVELS[m.lvl + 1].wage * wageMult())} kr/dag">🎓 ${kr(trainCost(m))}</button>` : ''}</div>`
+        ${b.sick! > 0 ? '<span class="sick">🤒 Syk</span>' : m.lvl < 3 ? `<button class="btn train" data-train="${i}" ${S.money < trainCost(m) ? 'disabled' : ''} title="Kurs til ${LEVELS[m.lvl + 1].title.toLowerCase()}: ${kr(trainCost(m))}. Ny lønn: ${wage({...m, lvl: m.lvl + 1})} kr/dag">🎓 ${kr(trainCost(m))}</button>` : ''}</div>`
           : '<div class="idle">Ingen mekaniker – ansett i butikken</div>'}
+      ${m && m.lvl < 3 ? `<div class="note">Etter kurs: lønn ${kr(wage({...m, lvl: m.lvl + 1}))}/dag. Merkostnad med arbeidsgiverkostnader: ca. ${kr(employmentCost(wage({...m, lvl: m.lvl + 1})) - employmentCost(wage(m)))}/dag.</div>` : ''}
       ${m && !(b.sick! > 0) ? `<div class="mstat">
         <span title="Energi – slitne mekanikere jobber tregere">⚡</span><div class="bar en"><i id="eb-${i}"></i></div>
         <span id="mo-${i}" title="Humør ${Math.round(morale(m))}/100">${moodIcon(m)}</span>
@@ -85,7 +86,7 @@ export function render(): void {
           <div class="askb"><button class="btn yes" data-fault="${i}" data-call="1">📞 Ring kunden</button><button class="btn" data-fault="${i}" data-call="0">🤫 Ti stille</button></div>
           <div class="bar"><i id="fb-${i}"></i></div></div>` : ''}
         <div class="bar"><i id="wb-${i}"></i></div>
-        ${c.ask && m ? `<div class="ask">💬 ${c.ask.line}<br><b>+${kr(c.ask.pay * payMult())}</b> · ca. +${Math.round(c.ask.work / mechRate(m))} sek arbeid
+        ${c.ask && m ? `<div class="ask">💬 ${c.ask.line}<br><b>+${kr(c.ask.pay * payMult())}</b> · ca. +${Math.round(c.ask.work / (mechRate(m,c.job)*workMode(c).speed))} sek arbeid
           <div class="askb"><button class="btn yes" data-ask="${i}" data-yes="1">✅ Ja</button><button class="btn" data-ask="${i}" data-yes="0">Nei takk</button></div>
           <div class="bar"><i id="ab-${i}"></i></div></div>` : ''}` : `<div class="idle">${m ? 'Ledig' : ''}</div>`}
       </div></div>`;

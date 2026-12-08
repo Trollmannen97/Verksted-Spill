@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { fresh, setState, S, load, save } from '../src/state.ts';
 import { spawnCar, assign, tick, maintain, setWorkMode, staffNight, train, upgradeSpeed, answerAsk, answerFault } from '../src/game.ts';
 import { available, CUSTOMERS, warrantyRisk } from '../src/workshop.ts';
-import { acceptChance, bookDayEnd, dayForecast, partsRate, wage, wagesStaff } from '../src/economy.ts';
+import { acceptChance, bookDayEnd, dayForecast, partsRate, wage, wagesStaff, employmentCost } from '../src/economy.ts';
 import { averageRevenue, growthStage, operatingRevenue } from '../src/growth.ts';
 import { dayReport } from '../src/report.ts';
 import { JOBS, LEVELS, LOCS, STAFF, ADVISOR_WAGE, SAVE_KEY } from '../src/data.ts';
@@ -69,6 +69,29 @@ try {
     }
   }
 
+  // Experienced mechanics finish demanding work faster and prevent actual return jobs.
+  const progressBySkill = (level,job) => {
+    reset(); S.locs[0].bays[0].mech.lvl=level;
+    const c=spawnCar(job,false);c.work=1000;c.checked=true;c.willAsk=false;
+    assign(c.id);step(1);return c.progress;
+  };
+  assert.ok(progressBySkill(2,'service')>progressBySkill(1,'service'));
+  assert.ok(progressBySkill(3,'service')>progressBySkill(2,'service'));
+  for(const job of ['brems','feil','lakk','elbil']) {
+    assert.ok(progressBySkill(2,job)>progressBySkill(2,'service'));
+    assert.ok(progressBySkill(3,job)>progressBySkill(3,'service'));
+  }
+  for(const level of [1,2,3]) {
+    reset();Math.random=()=>0.02;S.locs[0].bays[0].mech.lvl=level;
+    const c=spawnCar('service',false);c.work=0.01;c.checked=true;c.willAsk=false;
+    assign(c.id);step(.25);
+    assert.equal(S.locs[0].back?.length??0,level===1?1:0,'skill must reduce return-job risk');
+    reset();S.locs[0].bays[0].mech.lvl=level;
+    const ignored=spawnCar('service',false);ignored.work=0.01;ignored.checked=true;ignored.willAsk=false;ignored.hidden={job:'brems',work:1};
+    assign(ignored.id);step(.25);assert.equal(S.locs[0].back.length,1,'skill cannot cancel ignored faults');
+  }
+  assert.equal(employmentCost(3000),3843);
+
   // The cash milestone alone must not change a small workshop's costs or customers.
   setState(fresh()); S.money=10000; S.hist=[{day:1,inc:2000,exp:0,tax:0,net:2000,cash:10000}];
   const normalWage=wage({lvl:1}), normalForecast=dayForecast();
@@ -77,7 +100,7 @@ try {
   const record = value => ({day:1,inc:value,exp:0,tax:0,net:value,cash:0});
   for(const [revenue,expected] of [[0,0],[6000,0],[33000,0.5],[60000,1],[100000,1]]) {
     S.hist=[record(revenue)];assert.equal(growthStage(),expected);
-    assert.equal(wage({lvl:3}),Math.round(3000*(1+1.25*expected)));
+    assert.equal(wage({lvl:3}),Math.round(3000*(1+0.6*expected)));
   }
   S.hist=[record(6000),record(33000),record(60000)];assert.equal(growthStage(),0.5);
   S.hist.unshift(record(1000000));assert.equal(growthStage(),0.5,'use only three most recent days');
@@ -123,7 +146,7 @@ try {
   reset(); S.hard = false;
   for(let level=1;level<=3;level++) assert.equal(wage({lvl:level}), LEVELS[level].wage);
   S.hard = true;
-  for(let level=1;level<=3;level++) assert.equal(wage({lvl:level}), Math.round(LEVELS[level].wage * 2.25));
+  for(let level=1;level<=3;level++) assert.equal(wage({lvl:level}), Math.round(LEVELS[level].wage * (level >= 2 ? 1.6 : 2.25)));
   S.staff.admin=true;S.locs[0].advisor=true;
   assert.equal(wagesStaff(),Math.round(STAFF.admin.wage*2.25)+Math.round(ADVISOR_WAGE*2.25));
   reset(); S.up.lean=0;const speed0=upgradeSpeed();S.up.lean=1;const speed1=upgradeSpeed();S.up.lean=2;const speed2=upgradeSpeed();
@@ -161,12 +184,12 @@ try {
   S.money=200000;assert.equal(shopItems().find(i => i.key === 'loc').cost, 200000);
   buy('loc'); assert.equal(S.locs.length, 2); assert.equal(S.money, 0);
   assert.equal(shopItems().find(i => i.key === 'loc').cost,400000);
-  reset();S.hard=false;assert.equal(wage({lvl:3}),3000);S.hard=true;assert.equal(wage({lvl:3}),6750);
-  reset();S.money=13999;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,1);
-  S.money=14000;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,2);assert.equal(S.money,0);
-  S.money=35000;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,3);assert.equal(S.money,0);
-  reset();S.locs[0].bays[0].mech=null;S.money=49999;buy('hire3');assert.equal(S.locs[0].bays[0].mech,null);
-  S.money=50000;buy('hire3');assert.equal(S.locs[0].bays[0].mech.lvl,3);assert.equal(S.money,0);
+  reset();S.hard=false;assert.equal(wage({lvl:3}),3000);S.hard=true;assert.equal(wage({lvl:3}),4800);
+  reset();S.money=8999;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,1);
+  S.money=9000;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,2);assert.equal(S.money,0);
+  S.money=25000;train(0);assert.equal(S.locs[0].bays[0].mech.lvl,3);assert.equal(S.money,0);
+  reset();S.locs[0].bays[0].mech=null;S.money=39999;buy('hire3');assert.equal(S.locs[0].bays[0].mech,null);
+  S.money=40000;buy('hire3');assert.equal(S.locs[0].bays[0].mech.lvl,3);assert.equal(S.money,0);
 
   reset();S.day=14;S.up.ownHQ=true;
   const propertyForecast=dayForecast();bookDayEnd();assert.equal(S.money,propertyForecast.cash);

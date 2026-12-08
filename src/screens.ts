@@ -99,7 +99,7 @@ export function goHard(): void {
     <ul>
       <li>Ingen veksttillegg før gjennomsnittlig dagsomsetning passerer ${kr(GROWTH_START)}.</li>
       <li>Tilleggene øker jevnt frem til ${kr(GROWTH_FULL)} i gjennomsnittlig dagsomsetning.</li>
-      <li>Ved full vekst: inntil +125 % lønn, 1 500 kr i hovedleie og 11 % kjedeavgift og resultatbonus.</li>
+      <li>Ved full vekst: inntil +125 % lønn (+60 % for fagarbeidere og mestere), 1 500 kr i hovedleie og 11 % kjedeavgift og resultatbonus.</li>
       <li>Flere kunder, kundekrav, hendelser og inntil 25 % høyere betaling innføres i samme tempo.</li>
       <li>De siste tre avsluttede dagene bestemmer nivået. Oppdragsbonuser, tips, premiepenger og lån teller ikke.</li>
     </ul>

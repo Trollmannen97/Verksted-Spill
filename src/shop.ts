@@ -1,11 +1,12 @@
 // Butikken: alt som kan kjøpes, og hva som skjer når du kjøper det.
 
 import { ADVISOR_WAGE, EQUIPMENT_COSTS, LEVELS, LEVEL_KEYS, LOCS, MAX_BAYS, NAMES, STAFF, STAFF_KEYS, type FlagKey, type LevelKey } from './data';
-import { expense, invest, partsRate, wageMult } from './economy';
+import { expense, invest, partsRate, wage, wageMult, employmentCost } from './economy';
 import { openLoc } from './screens';
 import { S, allBays, cur, markDirty, qMax } from './state';
 import { floatAt, toast } from './ui';
 import { kr, pick } from './util';
+import { specialistSpeed, skillQuality } from './workshop';
 
 export const CATS = ['🏗️ Verksted', '👷 Mekanikere', '🧑‍💼 Kontor', '☕ Kunder', '💰 Inntekt', '🤖 Smart', '🏆 Prestisje', '♾️ Forbedring', '📍 Ekspansjon'];
 
@@ -42,10 +43,10 @@ export function shopItems(): ShopItem[] {
     { cat: 0, key: 'elbil', n: 'Elbil-sertifisering', d: 'Låser opp batterijobber på elbil', cost: 30000, ok: !u.elbil },
     { cat: 0, key: 'lakk', n: 'Lakkboks', d: 'Låser opp skade & lakk – store jobber', cost: 60000, ok: !u.lakk },
   ];
-  for (let l = 1; l <= 3; l++) items.push({ cat: 1, local: true, key: 'hire' + l, n: `Ansett ${LEVELS[l].title.toLowerCase()}`, d: `Fart ×${LEVELS[l].speed} · lønn ${Math.round(LEVELS[l].wage * wm)} kr/dag`, cost: LEVELS[l].hire, ok: freeBay, why: 'Trenger ledig løftebukk' });
+  for (let l = 1; l <= 3; l++) items.push({ cat: 1, local: true, key: 'hire' + l, n: `Ansett ${LEVELS[l].title.toLowerCase()}`, d: `Fart ×${LEVELS[l].speed}${l >= 2 ? ` · +${Math.round((specialistSpeed(l,'brems')-1)*100)} % fart på bremser, feilsøking, lakk og elbil · ${Math.round((1-skillQuality(l))*100)} % lavere risiko for slurv` : ''} · lønn ${kr(wage({name: '', lvl: l}))}/dag · totalt ca. ${kr(employmentCost(wage({name: '', lvl: l})))}/dag med arbeidsgiverkostnader`, cost: LEVELS[l].hire, ok: freeBay, why: 'Trenger ledig løftebukk' });
   items.push({ cat: 1, key: 'pauserom', n: '🛋️ Pauserom', d: 'Mekanikerne blir 25 % mindre slitne og henter seg inn dobbelt så fort når de er ledige', cost: 10000, ok: !u.pauserom, own: u.pauserom });
-  items.push({ cat: 1, local: true, key: 'advisor', n: 'Servicerådgiver', d: `Kjører inn biler automatisk · lønn ${Math.round(ADVISOR_WAGE * wm)} kr/dag`, cost: 20000, ok: !L.advisor, own: L.advisor });
-  for (const k of STAFF_KEYS) { const s = STAFF[k]; items.push({ cat: 2, key: 'staff:' + k, n: `${s.icon} ${s.n}`, d: `${s.d} · lønn ${Math.round(s.wage * wm)} kr/dag`, cost: s.hire, ok: !S.staff[k], own: !!S.staff[k] }); }
+  items.push({ cat: 1, local: true, key: 'advisor', n: 'Servicerådgiver', d: `Kjører inn biler automatisk · lønn ${Math.round(ADVISOR_WAGE * wm)} kr/dag · totalt ca. ${kr(employmentCost(Math.round(ADVISOR_WAGE * wm)))}/dag med arbeidsgiverkostnader`, cost: 20000, ok: !L.advisor, own: L.advisor });
+  for (const k of STAFF_KEYS) { const s = STAFF[k]; items.push({ cat: 2, key: 'staff:' + k, n: `${s.icon} ${s.n}`, d: `${s.d} · lønn ${Math.round(s.wage * wm)} kr/dag · totalt ca. ${kr(employmentCost(Math.round(s.wage * wm)))}/dag med arbeidsgiverkostnader`, cost: s.hire, ok: !S.staff[k], own: !!S.staff[k] }); }
   items.push(
     { cat: 3, key: 'coffee', n: 'Kaffemaskin & wifi', d: `Kundene venter lenger (nivå ${u.coffee}/3)`, cost: 750 * Math.pow(2, u.coffee), ok: u.coffee < 3 },
     { cat: 3, local: true, key: 'queue', n: 'Større kundeparkering', d: `+2 plasser i køen (${qMax()} av maks 20)`, cost: Math.round(3000 * Math.pow(1.8, L.queueUp)), ok: qMax() < 20 },

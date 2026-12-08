@@ -62,8 +62,8 @@ export interface Level { title: string; speed: number; hire: number; wage: numbe
 export const LEVELS: Level[] = [
   { title: '', speed: 0, hire: 0, wage: 0 },
   { title: 'Lærling',     speed: 1.0, hire: 1000,  wage: 150 },
-  { title: 'Fagarbeider', speed: 1.6, hire: 15000, wage: 1000 },
-  { title: 'Mester',      speed: 2.4, hire: 50000, wage: 3000 },
+  { title: 'Fagarbeider', speed: 2.0, hire: 10000, wage: 600 },
+  { title: 'Mester',      speed: 3.2, hire: 40000, wage: 3000 },
 ];
 
 export type StaffKey = 'admin' | 'regn' | 'marked' | 'verksm' | 'selger' | 'leder';

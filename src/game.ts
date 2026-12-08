@@ -9,7 +9,7 @@ import { S, cur, equity, markDirty, nextId, qMax, where } from './state';
 import type { Ask, Bay, Car, Fault, Loc, Mech } from './types';
 import { floatAt, log, toast } from './ui';
 import { $, kr, pick, rnd } from './util';
-import { available, customer, MAINTENANCE_COST, MAINTENANCE_TIME, MODES, wear, workMode, warrantyRisk } from './workshop';
+import { available, customer, MAINTENANCE_COST, MAINTENANCE_TIME, MODES, wear, workMode, warrantyRisk, specialistSpeed } from './workshop';
 import type { CustomerKind, WorkMode } from './types';
 import { growthStage } from './growth';
 
@@ -78,11 +78,11 @@ export function upgradeSpeed(job?: JobKey): number {
   return 1 + bonus / (1 + bonus / 2);
 }
 export function mechRate(m: Mech, job?: JobKey): number {
-  return mechForm(m) * LEVELS[m.lvl].speed * upgradeSpeed(job);
+  return mechForm(m) * LEVELS[m.lvl].speed * specialistSpeed(m.lvl, job) * upgradeSpeed(job);
 }
 const canWork = (b: Bay): boolean => available(b) && !!b.mech && !b.car && !(b.sick! > 0) && !(b.rest! > 0);
 
-export const trainCost = (m: Mech): number => (m.lvl === 1 ? 14000 : 35000) * (S.up.skole ? 0.5 : 1);
+export const trainCost = (m: Mech): number => (m.lvl === 1 ? 9000 : 25000) * (S.up.skole ? 0.5 : 1);
 export function train(idx: number): void {
   const m = cur().bays[idx]?.mech;
   if (!m || m.lvl >= 3 || S.money < trainCost(m)) return;
@@ -361,7 +361,7 @@ function finishCar(L: Loc, b: Bay, idx: number, c: Car, m: Mech): void {
   }
   // Slurv og stillhet kan straffe seg senere
   if (c.hidden && Math.random() < 0.5) scheduleBack(L, c, c.hidden.job, c.hidden.work, 'ignorert feil');
-  else if (Math.random() < warrantyRisk(c, fatigue(m))) scheduleBack(L, c, c.job, JOBS[c.job].work * 0.5, `slurv av ${m.name}`);
+  else if (Math.random() < warrantyRisk(c, fatigue(m), m.lvl)) scheduleBack(L, c, c.job, JOBS[c.job].work * 0.5, `slurv av ${m.name}`);
   const base = c.pay * payMult(), extra = (c.extraPay || 0) * payMult();
   c.ask = null; // jobben ble ferdig før kunden fikk svar
   let total = base + extra;

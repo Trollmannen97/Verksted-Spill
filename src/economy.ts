@@ -48,7 +48,10 @@ export function payMult(): number {
 
 // ---------- lønn og faste kostnader ----------
 export const wageMult = (): number => 1 + 1.25 * growthStage();
-export const wage = (m: Mech): number => Math.round(LEVELS[m.lvl].wage * wageMult());
+/** Kvalifiserte mekanikere får et mildere veksttillegg; kontorlønn følger vanlig sats. */
+export const wage = (m: Mech): number => Math.round(LEVELS[m.lvl].wage * (1 + (m.lvl >= 2 ? 0.6 : 1.25) * growthStage()));
+/** Anslag per ansatt inkludert arbeidsgiveravgift, feriepenger og pensjon. */
+export const employmentCost = (salary: number): number => Math.round(salary * (1 + AGA + 0.12 + 0.02));
 export const wagesMech = (): number => allBays().reduce((s, b) => s + (b.mech ? wage(b.mech) : 0), 0);
 export const wagesStaff = (): number =>
   STAFF_KEYS.filter(k => S.staff[k]).reduce((s, k) => s + Math.round(STAFF[k].wage * wageMult()), 0)

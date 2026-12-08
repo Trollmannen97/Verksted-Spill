@@ -1,4 +1,5 @@
 // Regler for kundetyper, arbeidskvalitet og utstyr.
+import type { JobKey } from './data';
 import type { Bay, Car, CustomerKind, WorkMode } from './types';
 
 export const CUSTOMERS: Record<CustomerKind, { label: string; patience: number; pay: number; acceptance: number; reputation: number }> = {
@@ -18,7 +19,14 @@ export const available = (b: Bay): boolean => !(b.maintenance! > 0) && wear(b) <
 export const customer = (c: Car) => CUSTOMERS[c.customer ?? (c.fleet ? 'business' : 'private')];
 export const workMode = (c: Car) => MODES[c.mode ?? 'normal'];
 /** Grundig arbeid reduserer også slurv fra tretthet. Ignorerte feil vurderes separat. */
-export function warrantyRisk(c: Car, fatigue: number): number {
+export function warrantyRisk(c: Car, fatigue: number, level = 1): number {
   const m = workMode(c);
-  return Math.min(0.6, (m.risk + Math.max(0, fatigue - 70) / 100) * (c.customer === 'business' ? 1.2 : 1) * (c.mode === 'careful' ? 0.5 : 1));
+  return Math.min(0.6, (m.risk + Math.max(0, fatigue - 70) / 100) * (c.customer === 'business' ? 1.2 : 1) * (c.mode === 'careful' ? 0.5 : 1) * skillQuality(level));
 }
+
+/** Erfaring gir ekstra kapasitet på krevende reparasjoner, også under garantijobber. */
+export function specialistSpeed(level: number, job?: JobKey): number {
+  if (!job || !['brems', 'feil', 'lakk', 'elbil'].includes(job)) return 1;
+  return level >= 3 ? 1.3 : level === 2 ? 1.1 : 1;
+}
+export const skillQuality = (level: number): number => level >= 3 ? 0.35 : level === 2 ? 0.65 : 1;

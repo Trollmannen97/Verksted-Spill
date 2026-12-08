@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "node tests/run.mjs",
     "balance": "node tests/run.mjs tests/balance.mjs",
+    "staff-balance": "node tests/run.mjs tests/staff-balance.mjs",
     "progression": "node tests/run.mjs tests/progression.mjs"
   },
   "devDependencies": {

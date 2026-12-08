@@ -24,3 +24,16 @@ Alle 30 oppstartsdager gikk i pluss i begge versjoner. For det store verkstedet 
 Det store dag-14-scenarioet har historikk med høy omsetning og fullt vekstnivå. Det beholder resultatet på omtrent 52 267 kr i overskudd. Testene sier ikke at enhver spiller alltid vil gå i pluss.
 
 `npm run progression` simulerer dessuten 30 sammenhengende dager i 30 spill uten lån: 120 % timepris, aktiv kundehåndtering, pauser ved høy tretthet, vedlikehold og forsiktige kjøp av verktøy, kaffe og opptil tre bukker med lærlinger. Med den reduserte startprisen på første ekstra bukk overlevde alle 30 spill; 27 fikk minst to bukker. Gjennomsnittlig sluttkasse var omtrent 8 825 kr etter kjøpene. Uten startprisen fikk 22 av 30 minst to bukker, og gjennomsnittlig sluttkasse var omtrent 4 816 kr. Simuleringen modellerer ikke menneskelige reaksjonstider eller valgdialoger fullt ut.
+
+## Bemanningsjustering
+
+`npm run staff-balance` sammenligner én lærling, fagarbeider og mester med samme utstyr, kundestrøm og styring på tvers av 30 tilfeldighetsfrø. Verkstedet får mange krevende jobber (bremser, feilsøking, lakk og elbil), slik at kapasitet og kompetanse kan utnyttes. Nytt oppsett gir følgende gjennomsnittlige dagsoverskudd etter skatt, før kostnaden ved ansettelse og investering i utstyret:
+
+| Vekstnivå | Lærling | Fagarbeider | Mester |
+|---|---:|---:|---:|
+| 0 % | 582 kr | 2 905 kr | 4 809 kr |
+| 100 % | −2 567 kr | 105 kr | 678 kr |
+
+Før endringen var tallene ved 0 % henholdsvis 582, 1 141 og 920 kr, og ved 100 % −2 567, −3 178 og −6 594 kr. Fullt vekstnivå med én bukk har en høy fast kostnadsbelastning; det er en kontrollert sammenligning, ikke et vanlig vekstforløp. Få kunder eller lite krevende jobber kan fortsatt gjøre en lærling til et bedre valg enn en dyr mester.
+
+Dag-14-scenarioet med tre verksteder og 30 mestere gir nå omtrent 126 161 kr i overskudd av 745 134 kr i omsetning, cirka 17 % nettomargin. Startscenarioene og lærlingstrategien i `npm run progression` beholder sine tidligere resultater. Konkursgrensen er fortsatt −10 000 kr.

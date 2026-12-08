@@ -22,8 +22,10 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 - **Dagsrapport:** Oppgjøret forklarer lønn, kapasitetsbruk, vedlikehold, garanti, køtap, investeringer og endring fra gårsdagens resultat. Siste rapport kan også leses i regnskapet. Eldre lagringer støttes.
 
 ## Strammere økonomi
-- Grunnlønn per dag: lærling 150 kr, fagarbeider 1 000 kr og mester 3 000 kr. Ved fullt vekstnivå er lønna 2,25 × grunnlønn: en mester får da 6 750 kr før arbeidsgiveravgift, feriepenger og pensjon. Mellom grunnnivå og fullt vekstnivå øker lønna gradvis.
-- Ansettelse koster 1 000 / 15 000 / 50 000 kr for lærling, fagarbeider og mester. Kurs koster 14 000 kr til fagarbeider og 35 000 kr til mester før eventuell skolerabatt.
+- Grunnlønn per dag: lærling 150 kr, fagarbeider 600 kr og mester 3 000 kr. Ved fullt vekstnivå har lærlinger +125 % lønn, mens fagarbeidere og mestere har +60 %. En fagarbeider får da 960 kr og en mester 4 800 kr før arbeidsgiveravgift, feriepenger og pensjon. Mellom grunnnivå og fullt vekstnivå øker lønna gradvis.
+- Ansettelse koster 1 000 / 10 000 / 40 000 kr for lærling, fagarbeider og mester. Kurs koster 9 000 kr til fagarbeider og 25 000 kr til mester før eventuell skolerabatt.
+- Mekanikernes grunnfart er ×1,0 / ×2,0 / ×3,2. Fagarbeidere får ytterligere 10 % fart på bremser, feilsøking, lakk og elbil; mestere får 30 %. Erfaring reduserer risikoen for slurv med henholdsvis 35 % og 65 %, men beskytter ikke mot bevisst ignorerte feil.
+- Butikken viser lønn inkludert anslåtte arbeidsgiverkostnader, og lønnshoppet etter kurs vises på løftebukken. Lønnsanslaget omfatter arbeidsgiveravgift, feriepenger og pensjon; øvrige driftskostnader kommer i tillegg.
 - Den første ekstra løftebukken på hovedverkstedet koster 2 000 kr som startpris. Senere bukker følger ordinær stigende prising (tredje bukk: 8 250 kr). Utstyr, kontoransatte, automatisering, inntektskilder og prestisjeprosjekter krever vesentlig større investeringer. Butikken viser gjeldende priser og lønn.
 - Hovedlokalets dagsleie øker gradvis fra 0 til 1 500 kr med vekstnivået. Nye lokasjoner har 3 500–8 000 kr i dagsleie før prisstigning. Kjøp av egne lokaler krever 300 000 kr for hovedlokalet eller 100 ganger dagsleien for andre lokasjoner.
 - Renhold og sikkerhet øker gradvis fra 40 til 500 kr per lokasjon/dag. HMS, kontroll og sertifisering øker gradvis fra 50 til 750 kr. Egne lokaler utløser 600 kr i eiendomsdrift og kommunale avgifter per lokasjon/dag. Prisstigning kommer i tillegg, også når lokalene eies.
@@ -58,6 +60,7 @@ Spillet er skrevet i TypeScript og bygges med [Vite](https://vite.dev).
 ```bash
 npm install      # første gang
 npm run dev      # utviklingsserver med automatisk oppdatering
+npm run staff-balance # sammenlign lærling, fagarbeider og mester med samme kundegrunnlag
 npm run progression # 30 sammenhengende dager med forsiktig oppgradering
 npm run balance  # kontrollerte balansesimuleringer for ny start og tre verksteder
 npm test         # spillregler, økonomi og kompatibilitet med lagringer
