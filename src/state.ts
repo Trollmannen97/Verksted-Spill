@@ -11,7 +11,9 @@ export function setState(s: State): void { S = s; }
 // «dirty» = noe har endret seg som krever at hele skjermen tegnes på nytt.
 let dirty = true;
 export const isDirty = (): boolean => dirty;
-export const markDirty = (): void => { dirty = true; };
+let requestRender: (() => void) | undefined;
+export const onDirty = (fn: () => void): void => { requestRender = fn; };
+export const markDirty = (): void => { dirty = true; requestRender?.(); };
 export const clearDirty = (): void => { dirty = false; };
 
 export let speed = 1;
@@ -62,9 +64,24 @@ export function load(): State | null {
       s.locs = [{ name: LOCS[0].name, bays: s.bays, queue: [], spawn: 2, advisor: !!(s.up && s.up.advisor), queueUp: (s.up && s.up.queue) || 0 }];
       delete s.bays; delete s.queue;
     }
-    // Det som skjer midt på en dag lagres ikke: start dagen på nytt med tomme køer.
+    // Nye lagringer tar vare på hele dagen, også køen og påbegynte jobber.
+    // En garantibil som er på vei tilbake må også ha en unik ID.
+    for (const L of s.locs as Loc[]) {
+      for (const b of L.bays) {
+        b.wear = Math.max(0, Math.min(100, b.wear ?? 0));
+        b.maintenance = Math.max(0, b.maintenance ?? 0);
+      }
+      const cars = [...L.queue, ...L.bays.map(b => b.car), ...(L.back ?? []).map(r => r.car)];
+      for (const c of cars) if (c) idCounter = Math.max(idCounter, c.id + 1);
+    }
+    if (s.version === 2) {
+      s.today = Object.assign(newToday(), s.today);
+      s.up = Object.assign(freshUpgrades(), s.up);
+      return s as State;
+    }
+    // Eldre lagringer starter ved dagens begynnelse.
     s.time = 0; s.cur = 0;
-    s.locs.forEach((L: Loc) => { L.queue = []; L.spawn = 2; L.bays.forEach(b => { b.car = null; b.sick = 0; b.rest = 0; b.wear = Math.max(0, Math.min(100, b.wear ?? 0)); b.maintenance = Math.max(0, b.maintenance ?? 0); }); L.back = L.back || []; });
+    s.locs.forEach((L: Loc) => { L.queue = []; L.spawn = 2; L.bays.forEach(b => { b.car = null; b.sick = 0; b.rest = 0; }); L.back = L.back || []; });
     s.fx = freshFx(); s.ev = 30; s.saleT = 30;
     s.up = Object.assign(freshUpgrades(), s.up);
     s.hard = !!s.hard; s.done = s.done || {};
@@ -77,5 +94,5 @@ export function load(): State | null {
   }
 }
 
-export function save(): void { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch { /* privat modus o.l. */ } }
+export function save(): void { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...S, version: 2 })); } catch { /* privat modus o.l. */ } }
 export function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignorer */ } }

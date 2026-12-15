@@ -1,76 +1,93 @@
-// Mus, berøring og tastatur.
-
-import { answerAsk, answerFault, assign, bonus, maintain, rest, setPrice, setWorkMode, train } from './game';
-import { confirmReset, openAccounts, openBank } from './screens';
-import { buy, setShopTab } from './shop';
-import { S, markDirty, setSpeedValue, speed } from './state';
+import { answerAsk, answerFault, assign, bonus, chooseCar, maintain, rest, setPrice, setWorkMode, train } from './game';
+import { openAccounts, openBank, showHelp } from './screens';
+import { buy, shopTab } from './shop';
+import { S, cur, markDirty, setSpeedValue, speed } from './state';
 import { bankOpen, hideModal, modalOpen } from './ui';
 import { $ } from './util';
 import type { WorkMode } from './types';
+import { icon } from './icons';
+import { selectBay } from './render';
+import { manageBay, openShop, renderShop } from './panels';
 
-export function setSpeed(v: number): void {
+let resume = 1;
+export function setSpeed(v: number, reset = false): void {
+  if (reset) resume = 1;
+  if (v) resume = v;
   setSpeedValue(v);
-  document.querySelectorAll<HTMLElement>('[data-speed]').forEach(x => x.classList.toggle('on', +x.dataset.speed! === v));
+  const toggle = $('#toggle');
+  toggle.innerHTML = icon(v ? 'pause' : 'play');
+  toggle.title = (v ? 'Pause' : 'Spill videre') + ' (mellomrom)';
+  toggle.setAttribute('aria-label', toggle.title);
+  document.querySelectorAll<HTMLElement>('[data-speed]').forEach(x => {
+    x.classList.toggle('on', +x.dataset.speed! === resume);
+    x.setAttribute('aria-pressed', String(+x.dataset.speed! === resume));
+  });
+  markDirty();
 }
-
 function switchLoc(i: number): void {
-  if (i >= 0 && i < S.locs.length && i !== S.cur) { S.cur = i; markDirty(); }
+  if (i >= 0 && i < S.locs.length && i !== S.cur) { S.cur = i; selectBay(0); }
 }
 
-/** Utfør handlingen til elementet (eller nærmeste forelder med en data-handling). */
-function act(target: Element): void {
-  const get = (sel: string) => target.closest<HTMLElement>(sel);
-  const enabled = (el: HTMLElement) => !(el as HTMLButtonElement).disabled;
-  const maintenance = get('[data-maintain]'); if (maintenance && enabled(maintenance)) return maintain(+maintenance.dataset.maintain!);
-  const mode = get('[data-mode]'); if (mode && enabled(mode)) return setWorkMode(+mode.dataset.modeBay!, mode.dataset.mode as WorkMode);
-  const q = get('[data-qid]'); if (q && speed) return assign(+q.dataset.qid!);
-  const b = get('[data-buy]'); if (b && enabled(b)) return buy(b.dataset.buy!);
-  const t = get('[data-train]'); if (t && enabled(t)) return train(+t.dataset.train!);
-  const l = get('[data-loc]'); if (l) return switchLoc(+l.dataset.loc!);
-  const st = get('[data-stab]'); if (st) return setShopTab(+st.dataset.stab!);
-  const a = get('[data-ask]'); if (a) return answerAsk(+a.dataset.ask!, a.dataset.yes === '1');
-  const f = get('[data-fault]'); if (f) return answerFault(+f.dataset.fault!, f.dataset.call === '1');
-  const r = get('[data-rest]'); if (r) return rest(+r.dataset.rest!);
-  const bo = get('[data-bonus]'); if (bo && enabled(bo)) return bonus(+bo.dataset.bonus!);
-  const p = get('[data-price]'); if (p && enabled(p)) return setPrice(+p.dataset.price!);
-  const s = get('[data-speed]'); if (s) setSpeed(+s.dataset.speed!);
+function act(button: HTMLButtonElement): void {
+  const d = button.dataset;
+  if (d.select) return selectBay(+d.select);
+  if (d.target && d.qid) return assign(+d.qid, +d.target);
+  if (d.qid) {
+    const id = +d.qid;
+    chooseCar(id);
+    const index = cur().bays.findIndex(b => b.car?.id === id);
+    if (index >= 0) selectBay(index);
+    return;
+  }
+  if (d.speed) return setSpeed(+d.speed);
+  if (d.play !== undefined) return setSpeed(resume);
+  if (d.loc) return switchLoc(+d.loc);
+  if (d.manage) return manageBay(+d.manage);
+  if (d.hire !== undefined) return openShop(1);
+  if (d.close !== undefined) return hideModal();
+  if (d.stab) return renderShop(+d.stab);
+  if (d.buy) {
+    buy(d.buy);
+    if (d.buy !== 'loc') renderShop(d.buy === 'lift' ? 1 : shopTab);
+    return;
+  }
+  if (d.ask) return answerAsk(+d.ask, d.yes === '1');
+  if (d.fault) return answerFault(+d.fault, d.call === '1');
+  if (d.price) return setPrice(+d.price);
+  if (d.mode) {
+    setWorkMode(+d.modeBay!, d.mode as WorkMode);
+    return manageBay(+d.modeBay!);
+  }
+  if (d.maintain) maintain(+d.maintain);
+  else if (d.train) train(+d.train);
+  else if (d.rest) rest(+d.rest);
+  else if (d.bonus) bonus(+d.bonus);
+  else return;
+  hideModal();
 }
-
-// Hvilken handling et element utløser. Sammenlignes ved trykk og slipp i stedet for selve
-// elementet, fordi render() bytter ut DOM-en mens man holder inne.
-const ACT_SEL = '[data-maintain],[data-mode],[data-qid],[data-buy],[data-train],[data-loc],[data-stab],[data-ask],[data-fault],[data-rest],[data-bonus],[data-price],[data-speed]';
-const actKey = (el: Element | null): string => {
-  const a = el?.closest<HTMLElement>(ACT_SEL);
-  return a ? JSON.stringify(a.dataset) : '';
-};
 
 export function initInput(): void {
-  let press: { x: number; y: number; key: string } | null = null;
-  document.addEventListener('pointerdown', e => {
-    press = e.isPrimary && e.button === 0 ? { x: e.clientX, y: e.clientY, key: actKey(e.target as Element) } : null;
+  document.querySelectorAll<HTMLElement>('[data-icon]').forEach(el => el.outerHTML = icon(el.dataset.icon as Parameters<typeof icon>[0]));
+  document.addEventListener('click', e => {
+    const btn = (e.target as Element).closest('button');
+    if (btn && !btn.disabled && btn.isConnected) act(btn);
   });
-  // Slipp = handling, men bare hvis fingeren/musa ikke flyttet seg (scroll på mobil kjøper ikke ting)
-  document.addEventListener('pointerup', e => {
-    const p = press; press = null;
-    if (!p || !p.key || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 10) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    if (el && actKey(el) === p.key) act(el);
-  });
-  document.addEventListener('pointercancel', () => { press = null; }); // nettleseren tok over (scroll)
-  // Tastatur: Enter på en fokusert knapp gir et click med detail 0
-  document.addEventListener('click', e => { if (e.detail === 0) act(e.target as Element); });
-
-  $('#acct').onclick = openAccounts;
+  $('#toggle').onclick = () => setSpeed(speed ? 0 : resume);
+  $('#acct').onclick = $('#forecast').onclick = openAccounts;
   $('#bank').onclick = openBank;
-  $('#reset').onclick = confirmReset;
-
+  $('#store').onclick = () => openShop();
+  $('#help').onclick = showHelp;
   document.addEventListener('keydown', e => {
-    if (/^[1-9]$/.test(e.key) && !modalOpen) switchLoc(+e.key - 1);
-    if (e.key === 'b' || e.key === 'B') { if (bankOpen) hideModal(); else openBank(); }
-    if (e.key === 'r' || e.key === 'R') {
-      const h3 = $('#mbox').querySelector('h3');
-      if (modalOpen && h3?.textContent?.includes('Regnskap')) hideModal(); else openAccounts();
+    if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+    const key = e.key.toLowerCase();
+    if (modalOpen) {
+      if ((key === 'b' && bankOpen) || (key === 'r' && $('#dialogTitle')?.textContent === 'Regnskap') || (key === 'u' && $('#shop'))) hideModal();
+      return;
     }
-    if (e.key === ' ') { e.preventDefault(); if (!modalOpen) setSpeed(speed ? 0 : 1); }
+    if (/^[1-9]$/.test(key)) switchLoc(+key-1);
+    if (key === 'b') openBank();
+    if (key === 'r') openAccounts();
+    if (key === 'u') openShop();
+    if (key === ' ') { e.preventDefault(); setSpeed(speed ? 0 : resume); }
   });
 }

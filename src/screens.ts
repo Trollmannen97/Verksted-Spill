@@ -1,12 +1,13 @@
-// Modalvinduer: bank, regnskap, dagsoppgjør, storverksted, ny lokasjon, valg og velkomst.
+// Modalvinduer: bank, regnskap, dagsoppgjør, storverksted, ny lokasjon, valg og hjelp.
 
 import { BANKRUPTCY_LIMIT, HARD_AT, LOAN_RATE, NAMES, type LocDef } from './data';
 import {
   bookDayEnd, dayForecast, borrow, creditLimit, fixedCosts, fixedIncome, inflation, installment,
   overheadRate, realCostEst, repay, taxRate,
 } from './economy';
-import { staffNight } from './game';
+import { prepareOpening, staffNight } from './game';
 import { checkMissions, makeLong, newDaily } from './missions';
+import { setSpeed } from './input';
 import { S, allBays, clearSave, fresh, markDirty, newLed, newLoc, newToday, save, setState } from './state';
 import type { Ledger } from './types';
 import { bankOpen, hideModal, modalOpen, setBankOpen, showModal, toast } from './ui';
@@ -38,22 +39,28 @@ export function openAccounts(): void {
   if (modalOpen) return;
   const forecast = dayForecast();
   const h = S.hist.slice(-14), max = Math.max(1, ...h.map(x => Math.abs(x.net)));
-  showModal(`<h3>📊 Regnskap</h3>
-    <h4>Dag ${S.day} så langt</h4>
-    <p>Vekstnivå: ${Math.round(growthStage() * 100)} %. Gjennomsnittlig dagsomsetning: ${kr(averageRevenue())}. Veksttillegg starter ved ${kr(GROWTH_START)} og er fulle ved ${kr(GROWTH_FULL)}. Satsene holdes stabile gjennom dagen.</p>
-    <p>Hvis dagen avsluttes nå: ca. <b>${kr(forecast.cash)}</b> i kassa etter gjenstående kostnader, faste inntekter, renter, avdrag og skatt. Anslått resultat etter skatt: ${kr(forecast.net)}.</p>
-    <p>Til overskudd: ${forecast.repairsNeeded === null ? 'reparasjonsmarginen er for lav' : `ca. ${forecast.repairsNeeded} ekstra reparasjoner`}. Estimatet bruker dagens gjennomsnittlige reparasjonsinntekt, eller normaljobb hvis ingen er fullført. Fremtidige kunder, hendelser, racingresultater og oppdragsbonuser er ikke medregnet. Delesalg bruker gjennomsnittsinntekt.</p>
-    ${ledgerHtml(S.led, true)}
-    <p class="note">Ved dagens slutt bokføres faste kostnader på ca. ${kr(fixedCosts())} (lønn, arbeidsgiveravgift, husleie) og faste inntekter på ca. ${kr(fixedIncome())}.
-    I tillegg kommer driftskostnader på ca. ${kr(realCostEst())} så langt i dag: feriepenger, pensjon, strøm, forsikring, IT, garanti, kortgebyrer, forbruksmateriell, utstyrsdrift, renhold, sikkerhet, HMS og eventuell eiendomsdrift${S.hard ? ', kjedeavgift, bonus' : ''} og administrasjon (${pct(overheadRate(sum(S.led.inc) + fixedIncome()))} % av omsetningen – øker jo større du blir). Prisstigning: +${Math.round((inflation() - 1) * 100)} % på faste kostnader.</p>
+  showModal(`<h3>Regnskap</h3>
+    <h4>Dag ${S.day} · hvis vi stenger nå</h4>
+    <table>
+      <tr><td>Resultat etter skatt</td><td class="${forecast.net >= 0 ? 'pos' : 'neg'}"><b>${kr(forecast.net)}</b></td></tr>
+      <tr><td>Kasse etter oppgjør</td><td><b>${kr(forecast.cash)}</b></td></tr>
+      <tr><td>Jobber igjen til overskudd</td><td>${forecast.repairsNeeded === null ? 'For lav margin' : forecast.repairsNeeded ? 'Ca. ' + forecast.repairsNeeded : '0'}</td></tr>
+    </table>
+    <details><summary>Slik beregnes estimatet</summary>
+      <p>Vi regner med ${kr(fixedIncome())} i faste inntekter og ${kr(forecast.closingCosts + forecast.tax)} i gjenstående kostnader og skatt. Avdrag på ${kr(forecast.debtPayment)} trekkes fra kassa.</p>
+      <p>Faste kostnader utgjør ${kr(fixedCosts())}. Andre driftskostnader er anslått til ${kr(realCostEst())}, inkludert administrasjon på ${pct(overheadRate(sum(S.led.inc) + fixedIncome()))} %. Prisstigningen er på ${Math.round((inflation() - 1) * 100)} %.</p>
+      <p>Vekstnivået er ${Math.round(growthStage() * 100)} % ved en gjennomsnittlig dagsomsetning på ${kr(averageRevenue())}. Tilleggene øker gradvis fra ${kr(GROWTH_START)} til ${kr(GROWTH_FULL)} i omsetning.</p>
+      <p class="note">Antall jobber bygger på dagens snitt eller en normaljobb før første reparasjon. Delesalg bruker gjennomsnittet. Nye kunder, hendelser, racing og kommende oppdragsbonuser er utelatt.</p>
+    </details>
+    <details><summary>Bokført så langt i dag</summary>${ledgerHtml(S.led, true)}</details>
     <h4>Historikk – resultat etter skatt</h4>
     ${h.length ? `<div class="bars">${h.map(x => `<div class="bc" title="Dag ${x.day}: ${kr(x.net)}"><i class="${x.net >= 0 ? 'p' : 'n'}" style="height:${Math.abs(x.net) / max * 100}%"></i></div>`).join('')}</div>
     <div class="barlbl">${h.map(x => `<span>${x.day}</span>`).join('')}</div>
-    <table><tr><th>Dag</th><th>Inntekter</th><th>Kostnader</th><th>Skatt</th><th>Resultat</th><th>Kasse</th></tr>
-    ${h.slice(-7).reverse().map(x => `<tr><td>${x.day}</td><td>${kr(x.inc)}</td><td>${kr(x.exp)}</td><td>${kr(x.tax)}</td><td class="${x.net >= 0 ? 'pos' : 'neg'}">${kr(x.net)}</td><td>${kr(x.cash)}</td></tr>`).join('')}</table>`
+    <div class="history"><table><tr><th>Dag</th><th>Inntekter</th><th>Kostnader</th><th>Skatt</th><th>Resultat</th><th>Kasse</th></tr>
+    ${h.slice(-7).reverse().map(x => `<tr><td>${x.day}</td><td>${kr(x.inc)}</td><td>${kr(x.exp)}</td><td>${kr(x.tax)}</td><td class="${x.net >= 0 ? 'pos' : 'neg'}">${kr(x.net)}</td><td>${kr(x.cash)}</td></tr>`).join('')}</table></div>`
     : '<p class="note">Ingen dager avsluttet ennå.</p>'}
-    ${h.at(-1)?.report ? reportHtml(h.at(-1)!.report!) : ''}
-    <button class="btn" id="mok">Lukk</button>`, true);
+    ${h.at(-1)?.report ? `<details><summary>Siste dagsrapport</summary>${reportHtml(h.at(-1)!.report!)}</details>` : ''}
+    <button class="btn" id="mok">Lukk</button>`, true, true);
   onOk();
 }
 
@@ -62,7 +69,7 @@ export function openBank(): void {
   if (modalOpen && !bankOpen) return;
   const lim = creditLimit(), free = Math.max(0, lim - S.debt);
   const loans = [5000, 15000, 40000, 100000].filter(a => a <= Math.max(5000, lim));
-  showModal(`<h3>🏦 Banken</h3>
+  showModal(`<h3>Bank</h3>
     <table>
       <tr><td>Gjeld</td><td class="${S.debt ? 'neg' : ''}"><b>${kr(S.debt)}</b></td></tr>
       <tr><td>Kredittramme</td><td>${kr(lim)}</td></tr>
@@ -76,7 +83,7 @@ export function openBank(): void {
     <h4>Betal ned</h4>
     <div class="bankrow">${[5000, 15000].map(a => `<button class="btn alt" data-repay="${a}" ${!S.debt || S.money < Math.min(a, S.debt) ? 'disabled' : ''}>−${kr(Math.min(a, S.debt || a))}</button>`).join('')}
       <button class="btn alt" data-repay="${S.debt}" ${!S.debt || S.money < S.debt ? 'disabled' : ''}>Alt (${kr(S.debt)})</button></div>
-    <button class="btn" id="mok">Lukk</button>`, true);
+    <button class="btn" id="mok">Lukk</button>`, true, true);
   setBankOpen(true);
   $('#mbox').querySelectorAll<HTMLButtonElement>('[data-borrow]').forEach(b => b.onclick = () => { borrow(+b.dataset.borrow!); markDirty(); openBank(); });
   $('#mbox').querySelectorAll<HTMLButtonElement>('[data-repay]').forEach(b => b.onclick = () => { repay(+b.dataset.repay!); markDirty(); openBank(); });
@@ -103,7 +110,7 @@ export function goHard(): void {
       <li>Flere kunder, kundekrav, hendelser og inntil 25 % høyere betaling innføres i samme tempo.</li>
       <li>De siste tre avsluttede dagene bestemmer nivået. Oppdragsbonuser, tips, premiepenger og lån teller ikke.</li>
     </ul>
-    <button class="btn" id="mok">Bring it on! 💪</button>`);
+    <button class="btn" id="mok">Fortsett</button>`);
   onOk();
 }
 
@@ -116,7 +123,7 @@ export function openLoc(def: LocDef): void {
     <p>Du har kjøpt et nytt verksted for ${kr(def.price || 0)}. Nå driver du ${n} steder samtidig:</p>
     <ul>
       <li>🔀 Alle verkstedene går hele tiden – også det du ikke ser på. Bytt med fanene eller tastene 1–${n}.</li>
-      <li>🔴 Fanen blinker rødt når kunder på det andre stedet holder på å gi opp.</li>
+      <li>🔴 Fanen blir rød når kunder på det andre stedet holder på å gi opp.</li>
       <li>🏗️ ${def.name} starter med én løftebukk og lærlingen ${L.bays[0].mech!.name}.</li>
       <li>📋 Løftebukker, mekanikere, servicerådgiver og parkering må kjøpes per sted.</li>
       <li>🧰 Utstyr, kontor og inntektskilder gjelder for hele kjeden.</li>
@@ -141,10 +148,11 @@ export function endDay(): void {
   const bankrupt = S.money < BANKRUPTCY_LIMIT;
   showModal(`
     <h3>${bankrupt ? '💸 Konkurs!' : `Dag ${S.day} ferdig`}</h3>
-    <p>🚗 ${t.served} biler fikset · 😠 ${t.lost} kunder dro</p>
+    <p>${t.served} ${t.served === 1 ? 'bil' : 'biler'} fikset · ${t.lost} ${t.lost === 1 ? 'kunde' : 'kunder'} dro</p>
     ${night.length ? `<ul>${night.map(x => `<li>${x}</li>`).join('')}</ul>` : ''}
-    ${reportHtml(report)}
-    ${ledgerHtml(led, false)}
+    <div class="total">Resultat etter skatt <strong class="${net>=0?'pos':'neg'}">${kr(net)}</strong></div>
+    <details><summary>Dagsrapport</summary>${reportHtml(report)}</details>
+    <details><summary>Vis regnskap</summary>${ledgerHtml(led, false)}</details>
     <table><tr><td><b>Kasse</b></td><td class="${S.money >= 0 ? '' : 'neg'}"><b>${kr(S.money)}</b></td></tr>
     ${S.debt ? `<tr><td>Gjeld i banken</td><td class="neg">${kr(S.debt)}</td></tr>` : ''}</table>
     ${bankrupt ? `<p>Banken har stengt kontoen. Du klarte deg i ${S.day} dager.</p>` : ''}
@@ -155,7 +163,7 @@ export function endDay(): void {
   else { nextDay(); save(); }
   onOk(() => {
     hideModal();
-    if (bankrupt) { setState(fresh()); save(); $('#log').innerHTML = ''; }
+    if (bankrupt) restart();
     else if (S.rush) toast('🛞 Dekksesong! Alle vil skifte dekk i dag.', 'good');
     markDirty();
   });
@@ -169,19 +177,28 @@ function nextDay(): void {
   S.rush = S.day > 2 && Math.random() < 0.22;
 }
 
-// ---------- start og omstart ----------
-export function showWelcome(): void {
-  showModal(`<h3>Velkommen, verkstedsjef! 🔧</h3>
-    <p>Du har overtatt et lite verksted med én løftebukk og lærlingen Ola.</p>
-    <p>🚗 Klikk på biler i køen for å kjøre dem inn.<br>⏳ Kundene blir sure hvis de venter for lenge – da faller omdømmet.<br>💰 Du bestemmer timeprisen selv: høy pris gir mer per bil, men færre kunder.<br>🔍 Mekanikerne finner av og til skjulte feil – ring kunden, eller ti stille og håp det går bra.<br>⚡ Mekanikere blir slitne og tregere utover dagen. Gi dem pause eller bonus, ellers kan de bli syke eller si opp.<br>🔩 Hver jobb koster deler (38 % av prisen før lagerfordeler) og 20 kr i forbruksmateriell per betalt reparasjon.<br>📅 Ved dagens slutt betaler du lønn, arbeidsgiveravgift, husleie, strøm, forsikring og andre driftskostnader – og 22 % skatt av overskuddet. Jo større du blir, jo dyrere blir administrasjonen.<br>📊 Følg med på regnskapet (R). Trenger du penger, kan du låne i banken (B).<br>🎯 Fullfør oppdrag for bonuser. Jo mer du tjener, jo flere kunder kommer.<br>💸 Gå ikke under ${kr(BANKRUPTCY_LIMIT)} etter dagsoppgjøret!</p>
-    <p>🛠️ Vedlikehold løftebukker før slitasjen når 100 %. Velg normal, grundig eller hurtigjobb før bilen kjøres inn. Drosjer har dårlig tid; bedriftskunder er prissensitive. Følg estimatet for dagsoppgjøret over verkstedet.</p>
-    <p class="note">Mellomrom = pause. Spillet lagres automatisk etter hver dag.</p>
-    <button class="btn" id="mok">Åpne verkstedet</button>`);
+export function showHelp(): void {
+  showModal(`<h3>Slik spiller du</h3>
+    <p>Start dagen og velg neste bil i køen. Når en bukk blir ledig, kjører den valgte bilen inn. Trykk på bilen igjen for å angre. Tiden ved bilen viser hvor lenge kunden vil vente.</p>
+    <p>Trykk på mekanikeren for å velge arbeidsmåte, gi pause eller bonus, kjøpe kurs og vedlikeholde bukken. Ved 100 % slitasje stopper arbeidet.</p>
+    <p>Høyere timepris gir mer per jobb, men færre kunder. Ring kunden om skjulte feil for å unngå gratis garantiarbeid. Følg dagsestimatet for å se om du går i pluss etter kostnader og skatt.</p>
+    <p>Kassa må være på minst ${kr(BANKRUPTCY_LIMIT)} etter oppgjøret. Du kan låne penger i banken.</p>
+    <p class="note">Mellomrom gir pause. B åpner banken, R regnskap og U butikken. Bytt sted med 1–5. Spillet lagres lokalt ved dagsoppgjør og når du bytter fane mens du spiller.</p>
+    <button class="btn" id="mok">Tilbake</button><button class="btn alt" id="reset">Start på nytt</button>`, false, true);
   onOk();
+  $('#reset').onclick = confirmReset;
 }
 
-export function confirmReset(): void {
-  showModal(`<h3>Starte på nytt?</h3><p>All fremgang slettes.</p><button class="btn" id="mok">Ja, start på nytt</button><p></p><button class="btn alt" id="mno">Avbryt</button>`);
-  onOk(() => { setState(fresh()); save(); hideModal(); markDirty(); $('#log').innerHTML = ''; });
+function restart(): void {
+  setState(fresh());
+  prepareOpening();
+  setSpeed(0, true);
+  save();
+  $('#log').innerHTML = '';
+  $('#latest').textContent = '';
+}
+function confirmReset(): void {
+  showModal(`<h3>Starte på nytt?</h3><p>All fremgang slettes.</p><button class="btn alt" id="mno">Avbryt</button><button class="btn" id="mok">Ja, start på nytt</button>`, false, true);
+  onOk(() => { restart(); hideModal(); });
   $('#mno').onclick = hideModal;
 }

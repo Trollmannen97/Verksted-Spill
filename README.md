@@ -5,7 +5,10 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 **▶️ Spill her:** https://trollmannen97.github.io/Verksted-Spill/
 
 ## Slik spiller du
-- Klikk på biler i køen for å kjøre dem inn på en ledig løftebukk.
+- Trykk **Start dagen**. Den første bilen står på bukken. Fiks fem biler for å nå dagens mål. De tre første dagene kommer det færre kunder mens du lærer spillet.
+- Velg en bil for å kjøre den inn på en ledig bukk. Hvis alle er opptatt, blir bilen den neste som kjøres inn. Velg en annen bil for å bytte, eller trykk på den valgte bilen for å angre. Kunden må fortsatt rekke å få plass før tiden går ut.
+- Trykk på mekanikeren for å styre bemanning, kurs, arbeidsmåte og vedlikehold. På mobil kan du bytte mellom bukker med tallknappene over verkstedet. Et utropstegn viser hvor du må svare eller utføre vedlikehold.
+- Klokka stopper mens du bruker butikk, bank, regnskap eller menyen for en løftebukk. Du kan også planlegge i pausemodus.
 - Kundene blir sure og drar hvis de venter for lenge. Da faller omdømmet.
 - Bruk pengene på løftebukker, mekanikere, utstyr, kontorfolk og nye inntektskilder.
 - Sett timeprisen selv (70–150 %). Høy pris gir mer per bil, men færre kunder, mindre omdømme per jobb og færre som sier ja til ekstraarbeid.
@@ -16,9 +19,9 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 
 ## Nye driftsvalg
 - **Vedlikehold:** Løftebukker slites mens de brukes. Ved 80 % anbefales vedlikehold; ved 100 % stopper bukken. Vedlikehold koster 150 kr, stanser arbeidet i 10 sekunder og nullstiller slitasjen. Slitasje følger lagringen mellom dager.
-- **Arbeidsmåte per løftebukk:** Velg før neste bil kjøres inn. Normal har vanlig fart. Grundig er 20 % tregere og gir lavere garantirisiko. Hurtigjobb er 25 % raskere, sliter mer på utstyret og øker garantirisikoen. Slitne mekanikere øker risikoen ytterligere.
+- **Arbeidsmåte per løftebukk:** Du kan velge arbeidsmåte for neste bil mens en jobb pågår. Normal har vanlig fart. Grundig er 20 % tregere og gir lavere garantirisiko. Hurtigjobb er 25 % raskere, sliter mer på utstyret og øker garantirisikoen. Slitne mekanikere øker risikoen ytterligere.
 - **Kundetyper:** Privatkunder venter litt lenger. Drosjer har kortere ventetid og betaler 15 % mer. Bedrifter betaler 5 % mindre, er mer skeptiske til ekstraarbeid og stiller høyere kvalitetskrav. Firmaavtaler beholder kontraktsboten sin.
-- **Økonomioversikt:** Over verkstedet og i regnskapet vises anslått kasse og resultat hvis dagen avsluttes nå, inkludert faste inntekter, kostnader, renter, avdrag og skatt. Antall reparasjoner til overskudd er et grovt estimat, ikke en garanti.
+- **Økonomioversikt:** Trykk på dagsestimatet for å se forventet kasse og resultat etter oppgjøret dersom dagen avsluttes nå. Antall reparasjoner til overskudd er et grovt estimat, ikke en garanti.
 - **Dagsrapport:** Oppgjøret forklarer lønn, kapasitetsbruk, vedlikehold, garanti, køtap, investeringer og endring fra gårsdagens resultat. Siste rapport kan også leses i regnskapet. Eldre lagringer støttes.
 
 ## Strammere økonomi
@@ -50,10 +53,12 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 |---|---|
 | Mellomrom | Pause |
 | R | Regnskap |
+| U | Butikk |
+| Esc | Lukk menyer |
 | B | Bank |
 | 1–5 | Bytt lokasjon |
 
-Spillet lagres automatisk i nettleseren etter hver dag.
+Spillet lagres lokalt i nettleseren etter hver dag og når spillfanen skjules under spill. Nye lagringer husker også køen, påbegynte jobber og tiden. Åpne hendelser som venter på svar lagres ikke. Ved innlasting er spillet satt på pause.
 
 ## Utvikling
 Spillet er skrevet i TypeScript og bygges med [Vite](https://vite.dev).
@@ -81,7 +86,9 @@ npm run build    # typesjekk + bygg til dist/
 | `src/missions.ts` | Oppdrag og milepæler |
 | `src/shop.ts` | Butikken |
 | `src/screens.ts` | Vinduer: bank, regnskap, dagsoppgjør m.m. |
-| `src/render.ts` | Tegner skjermen |
+| `src/render.ts` | Oppdaterer skjermen |
+| `src/art.ts` og `src/icons.ts` | Pikselgrafikk og ikoner |
+| `src/panels.ts` | Butikk og valg for hver løftebukk |
 | `src/input.ts` | Mus, berøring og tastatur |
 | `src/ui.ts` | Toasts, logg og modalvindu |
 

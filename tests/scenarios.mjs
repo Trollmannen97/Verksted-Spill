@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { fresh, setState, S, load, save } from '../src/state.ts';
-import { spawnCar, assign, tick, maintain, setWorkMode, staffNight, train, upgradeSpeed, answerAsk, answerFault } from '../src/game.ts';
+import { prepareOpening, chooseCar, spawnCar, assign, tick, maintain, setWorkMode, staffNight, train, upgradeSpeed, answerAsk, answerFault } from '../src/game.ts';
 import { available, CUSTOMERS, warrantyRisk } from '../src/workshop.ts';
 import { acceptChance, bookDayEnd, dayForecast, partsRate, wage, wagesStaff, employmentCost } from '../src/economy.ts';
 import { averageRevenue, growthStage, operatingRevenue } from '../src/growth.ts';
@@ -17,6 +17,44 @@ Math.random = () => 0.99;
 function reset() { setState(fresh()); S.hard = true; S.hist = [{day:0,inc:60000,exp:0,tax:0,net:60000,cash:0}]; S.ev = 1e6; S.locs[0].spawn = 1e6; }
 function step(seconds) { for (let t = 0; t < seconds; t += 0.25) tick(0.25); }
 try {
+  // Real opening, reserving and cancelling the next job, and resuming mid-repair.
+  setState(fresh()); prepareOpening(); prepareOpening();
+  const opening = S.locs[0];
+  assert.equal(opening.bays[0].car.job, 'service');
+  assert.equal(opening.queue.length, 3);
+  const [first, second] = opening.queue;
+  chooseCar(first.id);
+  chooseCar(first.id);
+  assert.equal(opening.nextCar, undefined);
+  chooseCar(first.id);
+  chooseCar(second.id);
+  assert.equal(opening.nextCar, second.id);
+  step(4); save();
+  const restoredOpening = load();
+  assert.deepEqual(restoredOpening.locs[0].queue, opening.queue);
+  assert.deepEqual(restoredOpening.locs[0].bays[0].car, opening.bays[0].car);
+  assert.equal(restoredOpening.locs[0].nextCar, second.id);
+  assert.equal(restoredOpening.time, 4);
+  setState(restoredOpening);
+  step(5);
+  assert.equal(S.locs[0].bays[0].car.id, second.id);
+  assert.equal(S.locs[0].nextCar, undefined);
+  assert.equal(S.today.served, 1);
+  chooseCar(first.id);
+  S.locs[0].queue[0].patience = 0.1;
+  step(.25);
+  assert.equal(S.locs[0].nextCar, undefined, 'expired priority clears');
+
+  reset();
+  const short = spawnCar('dekk', false);
+  Object.assign(short, {work: 1, progress: .9, checked: true, willAsk: true});
+  assign(short.id); step(2);
+  assert.equal(short.progress, short.work);
+  assert.ok(short.ask, 'a short repair keeps the decision available');
+  assert.equal(S.served, 0);
+  answerAsk(0, false); step(.25);
+  assert.equal(S.served, 1);
+
   reset();
   const bay = S.locs[0].bays[0]; bay.wear = 100;
   const car = spawnCar('service', false); assign(car.id);
@@ -25,7 +63,8 @@ try {
   maintain(0); assert.equal(S.money, cash - 150, 'no duplicate charge');
   step(10); assert.equal(bay.wear, 0); assert.ok(available(bay));
   assign(car.id); assert.equal(bay.car, car);
-  setWorkMode(0, 'quick'); assert.equal(bay.mode, undefined, 'mode locked while occupied');
+  setWorkMode(0, 'quick'); assert.equal(car.mode, 'normal', 'current repair stays locked');
+  assert.equal(bay.mode, 'quick', 'mode prepared for the next car');
   const progress = car.progress; maintain(0); // no wear yet, no charge
   assert.equal(bay.maintenance, 0);
   step(1); assert.ok(car.progress > progress); assert.ok(bay.wear > 0);
@@ -213,7 +252,7 @@ try {
   reset(); S.locs[0].bays[0].wear = 91; S.locs[0].bays[0].mode = 'careful'; save();
   const restored = load(); assert.equal(restored.locs[0].bays[0].wear, 91); assert.equal(restored.locs[0].bays[0].mode, 'careful');
   const legacy = fresh(); delete legacy.locs[0].bays[0].wear; delete legacy.today.workSeconds;
-  setState(legacy); save(); const migrated = load(); assert.equal(migrated.locs[0].bays[0].wear, 0); assert.equal(migrated.today.workSeconds, 0);
+  localStorage.setItem(SAVE_KEY, JSON.stringify(legacy)); const migrated = load(); assert.equal(migrated.locs[0].bays[0].wear, 0); assert.equal(migrated.today.workSeconds, 0);
   reset(); S.locs[0].bays[0].mech.fatigue = 75; staffNight(); assert.equal(S.locs[0].bays[0].mech.fatigue, 25);
   // Exercise the real day settlement and save handling at the bankruptcy boundary.
   for (const balance of [-3000, -10000, -10001]) {
@@ -229,5 +268,5 @@ try {
       assert.equal(storage.has(SAVE_KEY),false,'bankruptcy clears the save');
     }
   }
-  console.log('Bestått: vedlikehold, kundetyper, arbeidskvalitet, dagsoppgjør, rapporter, lokasjonskjøp og eldre lagringer.');
+  console.log('Bestått: åpning, køvalg, svarfrist, gjenopptak, vedlikehold, kundetyper, arbeidskvalitet, dagsoppgjør, rapporter, lokasjonskjøp og eldre lagringer.');
 } finally { Math.random = originalRandom; }

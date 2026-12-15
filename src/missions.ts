@@ -27,7 +27,7 @@ const DAILY: DailyDef[] = [
     make: d => { const t = Math.round((1500 + d * 500) * Math.sqrt(S.locs.length) / 100) * 100; return { text: `Få ${kr(t)} i driftsinntekter i dag`, target: t, reward: Math.round(t * 0.25 / 50) * 50 }; },
     prog: () => sum(S.led.inc) - (S.led.inc['Oppdragsbonus'] || 0) },
   { type: 'job',
-    make: d => { const k = pick(unlockedJobs()), t = 3 + Math.floor(d / 3); return { text: `Fullfør ${t} × ${JOBS[k].icon} ${JOBS[k].name.toLowerCase()} i dag`, target: t, reward: 250 * t, job: k }; },
+    make: d => { const k = pick(unlockedJobs()), t = 3 + Math.floor(d / 3); return { text: `Fullfør ${t} × ${JOBS[k].name.toLowerCase()} i dag`, target: t, reward: 250 * t, job: k }; },
     prog: m => (m.job && S.today.jobs[m.job]) || 0 },
   { type: 'nolost',
     make: d => ({ text: 'Ingen kunder skal gi opp i dag (og minst 5 biler fikset)', target: 5, reward: 800 + d * 100 }),
@@ -46,7 +46,7 @@ const LONGP: Record<string, () => number> = {
 };
 
 export function newDaily(): Mission {
-  const t = pick(DAILY.filter(x => x.type !== 'asks' || S.day >= 2));
+  const t = S.day === 1 ? DAILY[0] : pick(DAILY);
   const mission = t.make(S.day);
   return { type: t.type, ...mission, reward: Math.round(mission.reward * 0.8) };
 }
@@ -60,7 +60,8 @@ export function makeLong(): Mission {
     { type: 'cash', target: 5000 * (1 + l) * (1 + l), text: `Ha ${kr(5000 * (1 + l) * (1 + l))} i egenkapital (kasse minus gjeld)`, reward: 1000 + 1000 * l },
     { type: 'served', target: 25 * (1 + l), text: `Fiks ${25 * (1 + l)} biler totalt`, reward: 1000 + 800 * l },
   ].filter(o => LONGP[o.type]() < o.target);
-  const o = opts.length ? pick(opts) : { type: 'served', target: S.served + 50, text: `Fiks ${S.served + 50} biler totalt`, reward: 3000 };
+  const first = S.day === 1 && !l && opts.find(o => o.type === 'served');
+  const o = first || (opts.length ? pick(opts) : { type: 'served', target: S.served + 50, text: `Fiks ${S.served + 50} biler totalt`, reward: 3000 });
   return { ...o, long: true };
 }
 

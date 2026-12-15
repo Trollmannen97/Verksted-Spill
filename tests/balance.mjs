@@ -1,6 +1,6 @@
 // Representative seeded days, not a reconstruction of an individual save.
 import { fresh, setState, S, newLoc } from '../src/state.ts';
-import { spawnCar, assign, tick, maintain, answerAsk, answerFault } from '../src/game.ts';
+import { prepareOpening, spawnCar, assign, tick, maintain, answerAsk, answerFault } from '../src/game.ts';
 import { bookDayEnd } from '../src/economy.ts';
 import { newDaily, makeLong } from '../src/missions.ts';
 import { STAFF_KEYS } from '../src/data.ts';
@@ -16,6 +16,7 @@ try {
     for(let seed=1; seed<=30; seed++) {
       let value=seed; Math.random=()=>{value=(Math.imul(value,1664525)+1013904223)>>>0;return value/4294967296;};
       setState(fresh());
+      if(scenario==='new-start')prepareOpening();
       if(scenario.startsWith('threshold-')) {
         S.day=5;S.money=0;S.life=10000;S.rep=3;S.up.tools=1;S.hard=scenario==='threshold-after';
         S.hist=[{day:4,inc:2000,exp:1000,tax:220,net:780,cash:10000}];

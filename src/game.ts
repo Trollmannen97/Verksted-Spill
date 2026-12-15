@@ -46,7 +46,8 @@ export function spawnCar(forceJob: JobKey | null, vip: boolean, L: Loc = cur()):
 
 function spawnInterval(): number {
   const repF = 0.5 + S.rep / 5;
-  const dayF = Math.max(0.45, 1 - (S.day - 1) * 0.05);
+  // Gi spilleren tid til å lære å prioritere med én lærling de første dagene.
+  const dayF = [1.9, 1.5, 1.15][S.day - 1] ?? Math.max(0.45, 1 - (S.day - 1) * 0.05);
   const ad = S.up.ad ? (S.staff.marked ? 0.5 : 0.7) : 1;
   return rnd(4, 8) * dayF / repF * (S.rush ? 0.7 : 1) * (S.fx.snow > 0 ? 0.45 : 1)
     * (1 - 0.25 * growthStage()) * ad * (S.staff.marked ? 0.8 : 1) * growthF()
@@ -80,7 +81,7 @@ export function upgradeSpeed(job?: JobKey): number {
 export function mechRate(m: Mech, job?: JobKey): number {
   return mechForm(m) * LEVELS[m.lvl].speed * specialistSpeed(m.lvl, job) * upgradeSpeed(job);
 }
-const canWork = (b: Bay): boolean => available(b) && !!b.mech && !b.car && !(b.sick! > 0) && !(b.rest! > 0);
+export const canWork = (b: Bay): boolean => available(b) && !!b.mech && !b.car && !(b.sick! > 0) && !(b.rest! > 0);
 
 export const trainCost = (m: Mech): number => (m.lvl === 1 ? 9000 : 25000) * (S.up.skole ? 0.5 : 1);
 export function train(idx: number): void {
@@ -126,24 +127,45 @@ export function staffNight(): string[] {
   return out;
 }
 
-/** Kjør en bil fra køen inn på første ledige løftebukk. */
-export function assign(id: number): void {
-  const L = cur(), i = L.queue.findIndex(c => c.id === id);
-  if (i < 0) return;
-  const bay = L.bays.find(canWork);
-  if (!bay) {
-    toast(L.bays.some(b => !available(b)) ? 'Ingen tilgjengelig løftebukk. Sjekk vedlikehold og slitasje.'
-      : L.bays.some(b => !b.mech) ? 'Alle mekanikere er opptatt. Ansett flere i butikken!' : 'Alle løftebukker er opptatt.', 'bad');
-    return;
-  }
-  bay.car = L.queue.splice(i, 1)[0]; bay.car.mode = bay.mode ?? 'normal';
+function takeCar(L: Loc, bay: Bay, index: number): void {
+  bay.car = L.queue.splice(index, 1)[0];
+  bay.car.mode = bay.mode ?? 'normal';
+  if (bay.car.id === L.nextCar) delete L.nextCar;
   markDirty();
 }
 
-/** Arbeidsmåten velges før en jobb og låses for hele reparasjonen. */
+/** Ett forhåndsvalg per verksted. Kunden venter fortsatt i den vanlige køen. */
+export function chooseCar(id: number): void {
+  const L = cur();
+  if (!L.queue.some(c => c.id === id)) return;
+  if (L.bays.some(canWork)) return assign(id);
+  L.nextCar = L.nextCar === id ? undefined : id;
+  markDirty();
+}
+
+export function assign(id: number, target?: number): void {
+  const L = cur(), i = L.queue.findIndex(c => c.id === id);
+  const bay = target === undefined ? L.bays.find(canWork) : L.bays[target];
+  if (i >= 0 && bay && canWork(bay)) takeCar(L, bay, i);
+}
+
+/** Første dag starter uten tidspress, med én enkel jobb og tre valg i køen. */
+export function prepareOpening(): void {
+  const L = cur();
+  if (S.day !== 1 || S.time || S.served || L.queue.length || L.bays.some(b => b.car)) return;
+  const first = spawnCar('service', false)!;
+  Object.assign(first, { model: 'Sportsbil', hue: 0, customer: 'private', pay: 240, work: 8, willAsk: false, checked: true });
+  assign(first.id);
+  Object.assign(spawnCar('dekk', false)!, { model: 'SUV', hue: 60, customer: 'private', pay: 130, patience: 25, maxP: 25 });
+  Object.assign(spawnCar('brems', false)!, { model: 'Kombi', hue: 120, customer: 'private', pay: 320, patience: 32, maxP: 32 });
+  Object.assign(spawnCar('feil', false)!, { model: 'Pickup', hue: 180, customer: 'private', pay: 390, patience: 39, maxP: 39 });
+  L.spawn = 24;
+}
+
+/** Bilen beholder sin arbeidsmåte. Nye valg gjelder fra neste jobb. */
 export function setWorkMode(idx: number, mode: WorkMode): void {
   const b = cur().bays[idx];
-  if (!b || b.car || !(mode in MODES)) return;
+  if (!b || !(mode in MODES)) return;
   b.mode = mode; markDirty();
 }
 export function maintain(idx: number): void {
@@ -238,34 +260,43 @@ function tickLoc(L: Loc, dt: number): void {
       if (c.fault.t <= 0) keepQuiet(L, c);
       return; // mekanikeren venter på beskjed
     }
-    if (!c.checked && !c.warranty && c.progress / c.work > 0.5) findFault(L, b, c);
+    if (!c.ask && !c.checked && !c.warranty && c.progress / c.work > 0.5) findFault(L, b, c);
     if (c.fault) return;
     if (c.ask) {
       c.ask.t -= dt;
       if (c.ask.t <= 0) { c.ask = null; addRep(-0.05); toast(`🤷 ${c.owner} fikk ikke svar på spørsmålet sitt og ble irritert.${where(L)}`, 'bad'); markDirty(); }
     } else if (c.willAsk && !c.asked && c.progress / c.work > 0.25) askExtra(L, c);
+    // La spilleren bruke den viste svarfristen også på korte jobber.
+    if (c.ask && c.progress >= c.work) { S.today.blockedSeconds += dt; return; }
     S.today.workSeconds += dt;
     const previousWear = wear(b);
     b.wear = Math.min(100, previousWear + dt * 0.22 * (c.mode === 'quick' ? 1.3 : 1));
     if (previousWear === 0 || Math.floor(previousWear / 10) !== Math.floor(b.wear / 10)) markDirty();
     if (b.wear >= 100) { log(`⚠️ Løftebukk ${idx + 1} er utslitt og må vedlikeholdes.${where(L)}`); markDirty(); return; }
-    c.progress += dt * workMode(c).speed * mechRate(b.mech, c.job);
-    if (c.progress >= c.work) finishCar(L, b, idx, c, b.mech);
+    c.progress = Math.min(c.work, c.progress + dt * workMode(c).speed * mechRate(b.mech, c.job));
+    if (!c.ask && c.progress >= c.work) finishCar(L, b, idx, c, b.mech);
   });
+
+  if (L.nextCar !== undefined) {
+    const index = L.queue.findIndex(c => c.id === L.nextCar);
+    const bay = L.bays.find(canWork);
+    if (index < 0) delete L.nextCar;
+    else if (bay) takeCar(L, bay, index);
+  }
 
   // Servicerådgiveren kjører inn den mest utålmodige kunden
   if (L.advisor) {
     for (const b of L.bays) {
       if (canWork(b) && L.queue.length) {
         L.queue.sort((a, z) => a.patience - z.patience);
-        b.car = L.queue.shift()!; b.car.mode = b.mode ?? 'normal'; markDirty();
+        takeCar(L, b, 0);
       }
     }
   }
 }
 
 // ---------- tretthet ----------
-const isWorking = (b: Bay): boolean => !!b.car && !(b.car.stuck! > 0) && !b.car.fault && S.fx.blackout <= 0;
+const isWorking = (b: Bay): boolean => !!b.car && !(b.car.stuck! > 0) && !b.car.fault && b.car.progress < b.car.work && S.fx.blackout <= 0;
 function tire(L: Loc, b: Bay, m: Mech, dt: number): void {
   const f = fatigue(m);
   if (b.rest! > 0) m.fatigue = clamp100(f - dt * 6);
@@ -363,7 +394,6 @@ function finishCar(L: Loc, b: Bay, idx: number, c: Car, m: Mech): void {
   if (c.hidden && Math.random() < 0.5) scheduleBack(L, c, c.hidden.job, c.hidden.work, 'ignorert feil');
   else if (Math.random() < warrantyRisk(c, fatigue(m), m.lvl)) scheduleBack(L, c, c.job, JOBS[c.job].work * 0.5, `slurv av ${m.name}`);
   const base = c.pay * payMult(), extra = (c.extraPay || 0) * payMult();
-  c.ask = null; // jobben ble ferdig før kunden fikk svar
   let total = base + extra;
   income(`Verksted – ${JOBS[c.job].name}`, base);
   if (extra) income('Tilleggsarbeid (kundeønsker)', extra);

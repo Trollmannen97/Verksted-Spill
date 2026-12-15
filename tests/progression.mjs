@@ -1,7 +1,7 @@
 import { BANKRUPTCY_LIMIT } from '../src/data.ts';
 import assert from 'node:assert/strict';
 import { fresh,setState,S } from '../src/state.ts';
-import { tick,assign,answerAsk,answerFault,maintain,rest } from '../src/game.ts';
+import { prepareOpening,tick,assign,answerAsk,answerFault,maintain,rest } from '../src/game.ts';
 import { shopItems,buy } from '../src/shop.ts';
 import { newDaily,makeLong } from '../src/missions.ts';
 const el=()=>({style:{},classList:{toggle(){}},children:[],prepend(){},innerHTML:'',querySelectorAll:()=>[],getBoundingClientRect:()=>({left:0,top:0,width:0}),appendChild(){},remove(){}});
@@ -12,7 +12,7 @@ const originalRandom=Math.random;
 try {
 for(let seed=1;seed<=30;seed++){
  let v=seed;Math.random=()=>{v=(Math.imul(v,1664525)+1013904223)>>>0;return v/4294967296;};
- setState(fresh());S.price=1.2;S.missions=[newDaily(),makeLong()];
+ setState(fresh());prepareOpening();S.price=1.2;S.missions=[newDaily(),makeLong()];
  for(let day=1;day<=30;day++){
   const L=S.locs[0];
   for(let frame=0;frame<360;frame++){

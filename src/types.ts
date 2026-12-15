@@ -40,6 +40,7 @@ export interface Car {
 export interface Bay { wear?: number; maintenance?: number; mode?: WorkMode; mech: Mech | null; car: Car | null; sick?: number; /** Sekunder igjen av pausen. */ rest?: number }
 
 export interface Loc {
+  nextCar?: number;
   name: string; bays: Bay[]; queue: Car[]; spawn: number; advisor: boolean; queueUp: number;
   /** Biler som kommer tilbake med reklamasjon om t sekunder. */
   back?: { t: number; car: Car }[];

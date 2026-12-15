@@ -3,51 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c111b">
 <title>Verkstedsjef</title>
 </head>
 <body>
 <header>
-  <h1>🔧 Verkstedsjef</h1>
-  <div class="stat"><small>Kasse</small><b id="money">0</b></div>
-  <div class="stat" id="debtStat" style="display:none" title="Lån i banken"><small>Gjeld</small><b id="debt" class="neg">0</b></div>
-  <div class="stat" title="Anslått resultat etter skatt hvis dagen avsluttes nå, uten flere kunder eller tilfeldige hendelser"><small>Resultat ved oppgjør nå</small><b id="pnl">0</b></div>
-  <div class="stat"><small>Dag</small><b id="day">1</b><div class="clock"><i id="clock"></i></div></div>
-  <div class="stat"><small>Omdømme</small><b class="stars" id="rep"></b></div>
-  <div class="stat"><small>Biler fikset</small><b id="served">0</b></div>
-  <span class="rush hard" id="hard" title="Veksttillegg og kundekrav følger gjennomsnittlig dagsomsetning gradvis">🔥 Storverksted</span>
-  <span class="rush" id="rush">🛞 Dekksesong!</span>
-  <span id="fx"></span>
-  <div class="spacer"></div>
-  <button class="btn" id="bank" title="Bank (B)">🏦 Bank</button>
-  <button class="btn" id="acct" title="Regnskap (R)">📊 Regnskap</button>
-  <button class="btn" data-speed="0">⏸</button>
-  <button class="btn on" data-speed="1">1×</button>
-  <button class="btn" data-speed="2">2×</button>
-  <button class="btn" data-speed="3">3×</button>
-  <button class="btn" id="reset" title="Start på nytt">↺</button>
+  <nav class="wrap">
+    <h1><span data-icon="wrench"></span>Verksted<em>sjef</em></h1>
+    <button class="nav" id="bank" title="Bank (B)" aria-label="Bank"><span data-icon="bank"></span><span>Bank</span></button>
+    <button class="nav" id="acct" title="Regnskap (R)" aria-label="Regnskap"><span data-icon="chart"></span><span>Regnskap</span></button>
+    <button class="nav" id="store" title="Butikk (U)"><span data-icon="shop"></span>Butikk</button>
+    <button class="nav" id="help" aria-label="Spillhjelp og omstart" title="Spillhjelp og omstart"><span data-icon="help"></span></button>
+  </nav>
 </header>
-<div id="forecast" class="forecast" role="status"></div>
-<nav id="tabs"></nav>
-<div id="missions"></div>
-<main>
-  <section>
-    <h2><span>Kø</span><span id="qcount">0/6</span></h2>
-    <div class="price" id="price"></div>
-    <div id="queue"></div>
-  </section>
-  <section>
-    <h2><span id="wsname">Verkstedet</span><span id="hint">Klikk en bil i køen for å kjøre den inn</span></h2>
-    <div class="office" id="office"></div>
-    <div class="bays" id="bays"></div>
-  </section>
-  <section class="shop">
-    <h2><span>Butikk</span></h2>
-    <div class="stabs" id="shoptabs"></div>
-    <div id="shop"></div>
-  </section>
+<main class="wrap">
+  <div class="hud">
+    <div class="stats">
+      <div class="stat"><span data-icon="wallet"></span><div>Kasse<strong id="money"></strong><small id="debt"></small></div></div>
+      <button id="forecast" class="stat" title="Anslått resultat etter skatt hvis dagen avsluttes nå. Åpne regnskap."><span data-icon="trend"></span><div>Dagsestimat<strong id="pnl"></strong></div></button>
+      <div class="stat"><span data-icon="star"></span><div>Omdømme<strong id="rep"></strong></div></div>
+      <div class="stat"><span data-icon="car"></span><div>Biler fikset<strong id="served"></strong></div></div>
+    </div>
+    <div class="controls">
+      <div class="day"><span data-icon="sun"></span>Dag <strong id="day"></strong><time id="time"></time><div class="bar"><i id="clock"></i></div></div>
+      <div class="speeds" role="group" aria-label="Spillfart">
+        <button id="toggle"></button>
+        <button data-speed="1">1×</button>
+        <button data-speed="2">2×</button>
+        <button data-speed="3">3×</button>
+      </div>
+    </div>
+  </div>
+  <div id="tabs"></div>
+  <div id="effects"><span id="hard"></span><span id="rush"></span><span id="fx"></span><span id="office"></span></div>
+  <div id="switches" role="group" aria-label="Velg løftebukk"></div>
+  <div class="board">
+    <section id="bays" aria-label="Verksted"></section>
+    <section class="panel waiting">
+      <div class="heading"><span data-icon="queue"></span><h2>Kundekø</h2><span id="qcount"></span></div>
+      <div id="hint"></div>
+      <div id="queue"></div>
+      <div id="price"></div>
+    </section>
+  </div>
+  <section id="missions" aria-label="Oppdrag"></section>
+  <details class="activity"><summary><span data-icon="log"></span>Hendelser<span id="latest"></span><span data-icon="down"></span></summary><div id="log"></div></details>
 </main>
-<div id="log"></div>
-<div id="modal"><div class="box" id="mbox"></div></div>
+<dialog id="modal" aria-labelledby="dialogTitle"><div id="mbox"></div></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
