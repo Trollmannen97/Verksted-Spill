@@ -284,7 +284,7 @@ dialog td:not(:first-child),dialog th:not(:first-child) {text-align:right;white-
   h1 {font-size:19px;letter-spacing:-.6px}
   h1 .icon {width:28px;height:28px;margin-right:7px;padding:5px;border-radius:7px}
   .nav {padding:0 7px;font-size:12px;gap:4px}
-  .nav span {display:none}
+  .nav:not(#store) span {display:none}
   #store {padding:0 9px;min-height:33px}
   #help {padding:0 5px}
   #help .icon {width:19px;height:19px}
@@ -327,11 +327,15 @@ dialog td:not(:first-child),dialog th:not(:first-child) {text-align:right;white-
   .note {font-size:12px}
   .activity {margin-top:6px}
 }
+@media(max-width:430px) {
+  #store span {display:none}
+  #store {padding:0 7px}
+}
 @media(max-width:380px) {
+  nav {gap:3px}
   h1 {font-size:17px}
   .nav {padding:0 5px}
-  #store {padding:0 7px}
-  #store .icon {display:none}
+  #store {padding:0 5px}
   button.car {grid-template-columns:55px 1fr auto}
   .stat strong {font-size:13px}
   .stat {font-size:10px}

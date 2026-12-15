@@ -197,8 +197,8 @@ function restart(): void {
   $('#log').innerHTML = '';
   $('#latest').textContent = '';
 }
-function confirmReset(): void {
-  showModal(`<h3>Starte på nytt?</h3><p>All fremgang slettes.</p><button class="btn alt" id="mno">Avbryt</button><button class="btn" id="mok">Ja, start på nytt</button>`, false, true);
+export function confirmReset(): void {
+  showModal(`<h3>Starte på nytt?</h3><p>Du starter på dag 1 og mister all lagret fremgang. Dette kan ikke angres.</p><button class="btn alt" id="mno">Avbryt</button><button class="btn" id="mok">Ja, start på nytt</button>`, false, true);
   onOk(() => { restart(); hideModal(); });
   $('#mno').onclick = hideModal;
 }

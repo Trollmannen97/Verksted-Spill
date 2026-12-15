@@ -1,5 +1,5 @@
 import { answerAsk, answerFault, assign, bonus, chooseCar, maintain, rest, setPrice, setWorkMode, train } from './game';
-import { openAccounts, openBank, showHelp } from './screens';
+import { confirmReset, openAccounts, openBank, showHelp } from './screens';
 import { buy, shopTab } from './shop';
 import { S, cur, markDirty, setSpeedValue, speed } from './state';
 import { bankOpen, hideModal, modalOpen } from './ui';
@@ -77,6 +77,7 @@ export function initInput(): void {
   $('#bank').onclick = openBank;
   $('#store').onclick = () => openShop();
   $('#help').onclick = showHelp;
+  $('#restart').onclick = confirmReset;
   document.addEventListener('keydown', e => {
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     const key = e.key.toLowerCase();
