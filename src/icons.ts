@@ -1,5 +1,6 @@
 const paths = {
   wrench: 'M21 6a6 6 0 0 1-7.8 7.8L6 21a2.2 2.2 0 0 1-3-3l7.2-7.2A6 6 0 0 1 18 3l-4 4 3 3z',
+  save:'M4 3h12l5 5v13H3V3zM8 3v6h8V3M7 21v-8h10v8',
   bank:'M2 9 12 3l10 6H2Zm3 3v6m5-6v6m4-6v6m5-6v6M2 21h20',
   restart:'M3 4v6h6M3 10a9 9 0 1 1 1 7',
   chart:'M4 19V9m8 10V4m8 15v-6',

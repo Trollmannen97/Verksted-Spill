@@ -21,6 +21,7 @@
   </nav>
 </header>
 <main class="wrap">
+  <div id="saveNotice" role="alert" hidden><span id="saveWarning"></span><button id="saveOptions">Åpne lagring</button></div>
   <div class="hud">
     <div class="stats">
       <div class="stat"><span data-icon="wallet"></span><div>Kasse<strong id="money"></strong><small id="debt"></small></div></div>
@@ -51,9 +52,24 @@
     </section>
   </div>
   <section id="missions" aria-label="Oppdrag"></section>
-  <details class="activity"><summary><span data-icon="log"></span>Hendelser<span id="latest"></span><span data-icon="down"></span></summary><div id="log"></div></details>
+  <footer>
+    <details class="activity"><summary><span data-icon="log"></span>Hendelser<span id="latest"></span><span data-icon="down"></span></summary><div id="log"></div></details>
+    <button id="saves" aria-haspopup="dialog"><span data-icon="save"></span> Lagring</button>
+  </footer>
 </main>
 <dialog id="modal" aria-labelledby="dialogTitle"><div id="mbox"></div></dialog>
+<dialog id="tabGuard" aria-label="Spill i flere faner">
+  <div id="waitingTab">
+    <h3>Spillet er åpent i en annen fane</h3>
+    <p>Skjul eller lukk den andre spillfanen for å fortsette her.</p>
+  </div>
+  <div id="staleTab" hidden>
+    <h3>En annen fane har lagret</h3>
+    <p>Denne fanen er satt på pause for å beskytte fremgangen. Hent siste lagring for å fortsette, eller eksporter denne kopien først.</p>
+    <button class="btn" id="reloadTab">Hent siste lagring</button>
+    <button class="btn alt" id="exportTab">Eksporter denne kopien</button>
+  </div>
+</dialog>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

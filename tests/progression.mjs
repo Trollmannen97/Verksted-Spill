@@ -1,5 +1,6 @@
 import { BANKRUPTCY_LIMIT } from '../src/data.ts';
 import assert from 'node:assert/strict';
+import { encode, importSave } from '../src/saveFormat.ts';
 import { fresh,setState,S } from '../src/state.ts';
 import { prepareOpening,tick,assign,answerAsk,answerFault,maintain,rest } from '../src/game.ts';
 import { shopItems,buy } from '../src/shop.ts';
@@ -19,6 +20,7 @@ for(let seed=1;seed<=30;seed++){
    L.bays.forEach((b,i)=>{if(!b.car&&(b.mech?.fatigue??0)>60)rest(i);if((b.wear??0)>=80)maintain(i);if(b.car?.fault)answerFault(i,true);if(b.car?.ask)answerAsk(i,true);});
    if(L.queue.length)assign(L.queue[0].id);
    tick(.25);
+   if(frame % 120 === 119) assert.equal(encode(importSave(encode(S)), 0), encode(S, 0));
   }
   if(S.money< BANKRUPTCY_LIMIT)break;
   const items=shopItems();

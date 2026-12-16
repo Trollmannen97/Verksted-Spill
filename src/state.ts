@@ -2,11 +2,19 @@
 // S eksporteres som «live binding»: andre moduler ser alltid gjeldende verdi, men bare
 // denne modulen kan bytte den ut (via setState).
 
-import { FLAG_KEYS, LEVEL_KEYS, LOCS, SAVE_KEY, type Upgrades } from './data';
+import { decode, encode, FORMAT, parseData } from './saveFormat';
+import { FLAG_KEYS, LEVEL_KEYS, LOCS, LEGACY_SAVE_KEY, SAVE_KEY, type Upgrades } from './data';
 import type { Bay, Ledger, Loc, State, Today } from './types';
 
 export let S: State;
-export function setState(s: State): void { S = s; }
+export function setState(s: State): void {
+  S = s;
+  // Tildel aldri en ny bil samme ID som en bil på vei tilbake på garanti.
+  for (const L of S.locs) {
+    const cars = [...L.queue, ...L.bays.map(b => b.car), ...(L.back ?? []).map(r => r.car)];
+    for (const c of cars) if (c) idCounter = Math.max(idCounter, c.id + 1);
+  }
+}
 
 // «dirty» = noe har endret seg som krever at hele skjermen tegnes på nytt.
 let dirty = true;
@@ -55,44 +63,104 @@ export function fresh(): State {
   };
 }
 
-export function load(): State | null {
+export type SaveStatus = 'ok' | 'conflict' | 'unavailable' | 'invalid';
+export let saveStatus: SaveStatus = 'ok';
+export let savedAt = 0;
+let notify: (() => void) | undefined;
+export function onSaveStatus(fn: () => void) { notify = fn; }
+function status(next: SaveStatus) {
+  saveStatus = next;
+  notify?.();
+}
+
+// Sammenlign med det vi faktisk leste, ikke dagnummer eller maskinens klokke.
+// En bevisst omstart eller import kan ha lavere dagnummer.
+let expected: string | null = null;
+let lastSnapshot = '';
+let writable = true;
+export function allowWrites(value: boolean) { writable = value; }
+function readRaw() {
+  return localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+}
+export function checkCurrent(): boolean {
+  if (saveStatus === 'conflict') return false;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const s: any = JSON.parse(localStorage.getItem(SAVE_KEY) ?? 'null');
-    if (!s || !(s.locs || s.bays)) return null;
-    if (!s.locs) { // gammelt lagringsformat (før flere lokasjoner)
-      s.locs = [{ name: LOCS[0].name, bays: s.bays, queue: [], spawn: 2, advisor: !!(s.up && s.up.advisor), queueUp: (s.up && s.up.queue) || 0 }];
+    if (readRaw() === expected) return true;
+    status('conflict');
+  } catch { if (saveStatus !== 'invalid') status('unavailable'); }
+  return false;
+}
+
+export function load(): State | null {
+  savedAt = 0;
+  lastSnapshot = '';
+  try {
+    expected = readRaw();
+  } catch { status('unavailable'); return null; }
+  try {
+    status('ok');
+    if (expected === null) return null;
+    const s = parseData(expected);
+    if (s.version === FORMAT && s.game === 'verkstedsjef' && s.ended === true) return null;
+    if (s.version === FORMAT || s.version === 2) {
+      if (s.version === 2) {
+        s.today = Object.assign(newToday(), s.today);
+        s.up = Object.assign(freshUpgrades(), s.up);
+      }
+      const state = decode(s);
+      savedAt = s.savedAt ?? 0;
+      return state;
+    }
+    if (s.version != null && s.version !== 1) throw new Error('Ukjent format');
+    // Eldre lagringer starter ved dagens begynnelse.
+    if (!s.locs) {
+      s.locs = [{ name: LOCS[0].name, bays: s.bays, advisor: !!s.up?.advisor, queueUp: s.up?.queue || 0 }];
       delete s.bays; delete s.queue;
     }
-    // Nye lagringer tar vare på hele dagen, også køen og påbegynte jobber.
-    // En garantibil som er på vei tilbake må også ha en unik ID.
-    for (const L of s.locs as Loc[]) {
+    s.time = 0; s.cur = 0;
+    s.locs.forEach((L: Loc) => {
+      L.queue = []; L.spawn = 2; L.back ??= []; L.advisor ??= false; L.queueUp ??= 0;
       for (const b of L.bays) {
+        b.car = null; b.sick = 0; b.rest = 0;
         b.wear = Math.max(0, Math.min(100, b.wear ?? 0));
         b.maintenance = Math.max(0, b.maintenance ?? 0);
       }
-      const cars = [...L.queue, ...L.bays.map(b => b.car), ...(L.back ?? []).map(r => r.car)];
-      for (const c of cars) if (c) idCounter = Math.max(idCounter, c.id + 1);
-    }
-    if (s.version === 2) {
-      s.today = Object.assign(newToday(), s.today);
-      s.up = Object.assign(freshUpgrades(), s.up);
-      return s as State;
-    }
-    // Eldre lagringer starter ved dagens begynnelse.
-    s.time = 0; s.cur = 0;
-    s.locs.forEach((L: Loc) => { L.queue = []; L.spawn = 2; L.bays.forEach(b => { b.car = null; b.sick = 0; b.rest = 0; }); L.back = L.back || []; });
+    });
     s.fx = freshFx(); s.ev = 30; s.saleT = 30;
     s.up = Object.assign(freshUpgrades(), s.up);
-    s.hard = !!s.hard; s.done = s.done || {};
-    s.staff = s.staff || {}; s.led = newLed(); s.hist = s.hist || []; s.today = newToday();
-    s.life = s.life || 0; s.debt = s.debt || 0; s.longLvl = s.longLvl || 0;
-    s.missions = (s.missions || []).filter((m: { long?: boolean; done?: boolean }) => m.long && !m.done); // ny dagsoppgave lages ved start
-    return s as State;
+    s.hard = !!s.hard; s.rush = !!s.rush; s.done ??= {};
+    s.staff ??= {}; s.led = newLed(); s.hist ??= []; s.today = newToday();
+    s.life ??= 0; s.debt ??= 0; s.longLvl ??= 0;
+    s.missions = (s.missions || []).filter((m: { long?: boolean; done?: boolean }) => m.long && !m.done);
+    return decode({ ...s, version: 2 });
   } catch {
+    // La ukjente eller ødelagte lagringer ligge til brukeren bekrefter en erstatning.
+    status('invalid');
     return null;
   }
 }
 
-export function save(): void { try { localStorage.setItem(SAVE_KEY, JSON.stringify({ ...S, version: 2 })); } catch { /* privat modus o.l. */ } }
-export function clearSave(): void { try { localStorage.removeItem(SAVE_KEY); } catch { /* ignorer */ } }
+export function rememberSnapshot() { lastSnapshot = JSON.stringify(S); }
+export function hasChanges() { return lastSnapshot !== JSON.stringify(S); }
+
+function commit(state: State | null, replace: boolean): boolean {
+  if (!writable || (saveStatus === 'invalid' && !replace) || !checkCurrent()) return false;
+  try {
+    const now = Date.now();
+    // Et konkursmerke hindrer en tidligere versjon i å gjenopplive spillet.
+    const raw = state ? encode(state, now) : JSON.stringify({ game: 'verkstedsjef', version: FORMAT, ended: true });
+    localStorage.setItem(SAVE_KEY, raw);
+    expected = raw;
+    savedAt = state ? now : 0;
+    lastSnapshot = JSON.stringify(state);
+    status('ok');
+    return true;
+  } catch {
+    if (saveStatus !== 'invalid') status('unavailable');
+    return false;
+  }
+}
+
+export const save = () => commit(S, false);
+export const replaceSave = (s: State) => commit(s, true);
+export const clearSave = () => commit(null, false);

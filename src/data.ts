@@ -1,7 +1,9 @@
 // Spilldata: konstanter, jobber, lokasjoner, ansatte. Ingen logikk her.
 
 export const DAY_LEN = 90;
-export const SAVE_KEY = 'verkstedsjef-v1';
+// Tidligere åpne versjoner av spillet kan fortsatt skrive til den gamle nøkkelen.
+export const LEGACY_SAVE_KEY = 'verkstedsjef-v1';
+export const SAVE_KEY = 'verkstedsjef-v3';
 export const HARD_AT = 10000;
 export const BANKRUPTCY_LIMIT = -10000;
 export const AGA = 0.141; // arbeidsgiveravgift

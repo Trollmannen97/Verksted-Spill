@@ -7,8 +7,9 @@ import {
 } from './economy';
 import { prepareOpening, staffNight } from './game';
 import { checkMissions, makeLong, newDaily } from './missions';
+import { openSaves } from './savePanel';
 import { setSpeed } from './input';
-import { S, allBays, clearSave, fresh, markDirty, newLed, newLoc, newToday, save, setState } from './state';
+import { S, allBays, clearSave, fresh, markDirty, newLed, newLoc, newToday, replaceSave, save, setState } from './state';
 import type { Ledger } from './types';
 import { bankOpen, hideModal, modalOpen, setBankOpen, showModal, toast } from './ui';
 import { $, kr, pct, pick, sum } from './util';
@@ -95,7 +96,7 @@ export interface ChoiceOpt { label: string; fn: () => void }
 export function choice(title: string, text: string, opts: ChoiceOpt[]): void {
   showModal(`<h3>${title}</h3><p>${text}</p>` +
     opts.map((o, i) => `<button class="btn ${i ? 'alt' : ''}" data-ch="${i}">${o.label}</button>`).join('<div style="height:8px"></div>'));
-  $('#mbox').querySelectorAll<HTMLButtonElement>('[data-ch]').forEach(b => b.onclick = () => { hideModal(); opts[+b.dataset.ch!].fn(); markDirty(); });
+  $('#mbox').querySelectorAll<HTMLButtonElement>('[data-ch]').forEach(b => b.onclick = () => { hideModal(); opts[+b.dataset.ch!].fn(); markDirty(); save(); });
 }
 
 // ---------- store øyeblikk ----------
@@ -183,9 +184,10 @@ export function showHelp(): void {
     <p>Trykk på mekanikeren for å velge arbeidsmåte, gi pause eller bonus, kjøpe kurs og vedlikeholde bukken. Ved 100 % slitasje stopper arbeidet.</p>
     <p>Høyere timepris gir mer per jobb, men færre kunder. Ring kunden om skjulte feil for å unngå gratis garantiarbeid. Følg dagsestimatet for å se om du går i pluss etter kostnader og skatt.</p>
     <p>Kassa må være på minst ${kr(BANKRUPTCY_LIMIT)} etter oppgjøret. Du kan låne penger i banken.</p>
-    <p class="note">Mellomrom gir pause. B åpner banken, R regnskap og U butikken. Bytt sted med 1–5. Spillet lagres lokalt ved dagsoppgjør og når du bytter fane mens du spiller.</p>
-    <button class="btn" id="mok">Tilbake</button><button class="btn alt" id="reset">Start på nytt</button>`, false, true);
+    <p class="note">Mellomrom gir pause. B åpner banken, R regnskap og U butikken. Bytt sted med 1–5. Spillet lagres lokalt hvert tiende sekund mens du spiller. Åpne Lagring for å flytte spillet til en annen enhet.</p>
+    <button class="btn" id="mok">Tilbake</button><button class="btn alt" id="helpSaves">Lagring og sikkerhetskopi</button><button class="btn alt" id="reset">Start på nytt</button>`, false, true);
   onOk();
+  $('#helpSaves').onclick = openSaves;
   $('#reset').onclick = confirmReset;
 }
 
@@ -193,7 +195,7 @@ function restart(): void {
   setState(fresh());
   prepareOpening();
   setSpeed(0, true);
-  save();
+  replaceSave(S);
   $('#log').innerHTML = '';
   $('#latest').textContent = '';
 }

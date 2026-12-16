@@ -2,8 +2,9 @@ import './style.css';
 import { prepareOpening, tick } from './game';
 import { initInput, setSpeed } from './input';
 import { render, update } from './render';
-import { fresh, isDirty, load, onDirty, save, setState, speed } from './state';
-import { decisionPending, modalOpen } from './ui';
+import { fresh, isDirty, load, onDirty, setState, speed } from './state';
+import { active, initSession } from './session';
+import { modalOpen } from './ui';
 
 setState(load() ?? fresh());
 prepareOpening();
@@ -23,7 +24,7 @@ function schedule(): void {
 function frame(now: number): void {
   const dt = Math.max(0, Math.min(0.25, (now - last) / 1000));
   last = now;
-  const playing = !modalOpen && speed && !document.hidden;
+  const playing = active && !modalOpen && speed && !document.hidden;
   if (playing) tick(dt * speed);
   const dirty = isDirty();
   if (dirty) render();
@@ -31,14 +32,12 @@ function frame(now: number): void {
     update();
     lastPaint = now;
   }
-  if (!modalOpen && speed && !document.hidden) requestAnimationFrame(frame);
+  if (active && !modalOpen && speed && !document.hidden) requestAnimationFrame(frame);
   else scheduled = false;
 }
 
 onDirty(schedule);
-// Ikke la kunder forsvinne mens spilleren er i en annen fane.
-document.addEventListener('visibilitychange', () => {
+initSession(() => {
   last = performance.now();
-  if (document.hidden) { if (!decisionPending) save(); }
-  else schedule();
+  schedule();
 });

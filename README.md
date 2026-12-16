@@ -58,7 +58,15 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 | B | Bank |
 | 1–5 | Bytt lokasjon |
 
-Spillet lagres lokalt i nettleseren etter hver dag og når spillfanen skjules under spill. Nye lagringer husker også køen, påbegynte jobber og tiden. Åpne hendelser som venter på svar lagres ikke. Ved innlasting er spillet satt på pause.
+## Lagring og sikkerhetskopi
+
+Spillet lagrer endringer lokalt i nettleseren hvert tiende sekund, ved dagsoppgjør og når du skjuler fanen. Køen, påbegynte jobber og tiden følger med. Ved en hendelse som krever svar, venter lagringen til du har valgt. Spillet åpnes på pause.
+
+- Åpne **Lagring** nederst i spillet for å se siste lagring, lagre manuelt eller eksportere en JSON-fil. Ta en kopi før du bytter enhet eller sletter nettleserdata. Det er ingen skysynkronisering.
+- Velg **Importer spill** for å lese inn en kopi. Kontroller dag og kasse før du bekrefter. Hvis filen er ugyldig eller ikke kan lagres, fortsetter du med gjeldende spill.
+- Hvis nettleseren blokkerer lagring eller går tom for plass, får du et varsel. Eksporter spillet før du lukker fanen.
+- I nettlesere med Web Locks får én synlig fane spille om gangen. Spillet sjekker også for endringer før det lagrer. Hvis en annen fane har lagret, kan du eksportere din kopi før du velger **Hent siste lagring**.
+- Eldre lagringer leses automatisk. Nye lagringer bruker en egen nøkkel slik at faner med gammel spillkode ikke kan skrive over dem.
 
 ## Utvikling
 Spillet er skrevet i TypeScript og bygges med [Vite](https://vite.dev).
@@ -80,6 +88,8 @@ npm run build    # typesjekk + bygg til dist/
 | `src/data.ts` | Konstanter: jobber, lokasjoner, ansatte, oppgraderinger |
 | `src/types.ts` | Typer for spilltilstanden |
 | `src/state.ts` | Spilltilstanden, lagring og lasting |
+| `src/session.ts` | Automatisk lagring og koordinering mellom faner |
+| `src/saveFormat.ts` og `src/savePanel.ts` | Filformat, kontroll av lagringer og sikkerhetskopier |
 | `src/economy.ts` | Regnskap, lønn, kostnader, skatt og bank |
 | `src/game.ts` | Kunder, løftebukker, kundeønsker, tid |
 | `src/events.ts` | Tilfeldige hendelser |

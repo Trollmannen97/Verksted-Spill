@@ -265,7 +265,8 @@ try {
       assert.equal(JSON.parse(storage.get(SAVE_KEY)).money,balance,'progress must be saved');
     } else {
       assert.equal(S.day,1,'bankruptcy stops day progression');
-      assert.equal(storage.has(SAVE_KEY),false,'bankruptcy clears the save');
+      assert.equal(load(),null,'bankruptcy clears the playable save');
+      assert.equal(JSON.parse(storage.get(SAVE_KEY)).ended,true,'bankruptcy prevents reloading legacy saves');
     }
   }
   console.log('Bestått: åpning, køvalg, svarfrist, gjenopptak, vedlikehold, kundetyper, arbeidskvalitet, dagsoppgjør, rapporter, lokasjonskjøp og eldre lagringer.');

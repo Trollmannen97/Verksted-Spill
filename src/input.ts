@@ -79,6 +79,7 @@ export function initInput(): void {
   $('#help').onclick = showHelp;
   $('#restart').onclick = confirmReset;
   document.addEventListener('keydown', e => {
+    if ($('main').inert) return;
     if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
     const key = e.key.toLowerCase();
     if (modalOpen) {
