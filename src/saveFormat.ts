@@ -4,9 +4,12 @@ import type { Car, State } from './types';
 
 export const MAX_FILE_SIZE = 2 * 1024 * 1024;
 export const FORMAT = 3;
+export const GAME_ID = 'garasjekongen';
+export const isGameSave = (data: { version?: unknown; game?: unknown }) =>
+  data.version === FORMAT && (data.game === GAME_ID || data.game === 'verkstedsjef');
 
 export function encode(state: State, savedAt = Date.now()): string {
-  return JSON.stringify({ ...state, game: 'verkstedsjef', version: FORMAT, savedAt });
+  return JSON.stringify({ ...state, game: GAME_ID, version: FORMAT, savedAt });
 }
 
 function check(valid: unknown): asserts valid {
@@ -115,7 +118,7 @@ function checkState(s: State): void {
 }
 
 export function decode(data: ReturnType<typeof parseData>): State {
-  check(data.version === 2 || (data.version === FORMAT && data.game === 'verkstedsjef'));
+  check(data.version === 2 || isGameSave(data));
   check(data.ended === undefined);
   const { game, version, savedAt, ...state } = data;
   check(savedAt === undefined || count(savedAt));

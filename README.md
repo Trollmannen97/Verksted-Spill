@@ -1,4 +1,4 @@
-# 🔧 Verkstedsjef
+# <img src="public/garasjekongen.svg" width="38" alt=""> Garasjekongen
 
 Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar imot biler, ansetter folk og prøver å holde både kundene og regnskapet fornøyd.
 

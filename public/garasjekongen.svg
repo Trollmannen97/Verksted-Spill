@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Garasjekongen">
+  <g transform="rotate(-12 32 32)">
+    <!-- Kronen følger skaftet. -->
+    <path fill="#ffc04e" d="M8 10 21 19 30 5 39 19 52 10 47 29Q40 29 36 35H12Z"/>
+    <path fill="#ffe183" d="M8 10 21 19 30 5 39 19 52 10 41 24 30 13 19 24Z"/>
+    <path fill="#f49b30" d="M12 30H42Q38 32 36 35H12Z"/>
+    <path fill="#111925" d="m30 18 4 5-4 5-4-5z"/>
+    <!-- Skiftenøkkel med sekskantet hull i skaftet. -->
+    <path fill="#54e1bc" fill-rule="evenodd" d="M18 40H37Q42 30 54 34L46 41 47 47 53 49 61 42Q63 54 51 58Q42 60 37 51H18A8 8 0 1 1 18 40ZM9 43v5l4 2 4-2v-5l-4-2z"/>
+    <path fill="#21b895" d="M18 48H38Q49 62 61 45Q60 55 51 58Q42 60 37 51H18Q10 57 6 49Q12 54 18 48"/>
+    <path fill="#a3ffe2" d="M18 40H37Q42 30 54 34L50 37Q43 36 39 43H20Z"/>
+    <path fill="#111925" d="m40 42 3-1 2 7-3 1z"/>
+  </g>
+</svg>

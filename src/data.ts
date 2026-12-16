@@ -1,7 +1,7 @@
 // Spilldata: konstanter, jobber, lokasjoner, ansatte. Ingen logikk her.
 
 export const DAY_LEN = 90;
-// Tidligere åpne versjoner av spillet kan fortsatt skrive til den gamle nøkkelen.
+// Behold lagringsnøklene og fanelåsen ved navnebytte, slik at spillerne kan fortsette.
 export const LEGACY_SAVE_KEY = 'verkstedsjef-v1';
 export const SAVE_KEY = 'verkstedsjef-v3';
 export const HARD_AT = 10000;

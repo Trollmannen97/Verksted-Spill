@@ -37,9 +37,9 @@ nav,.nav,h1,.stat,.stats,.hud,.controls,.speeds,.day,.btn,.heading,.manage,.mech
   display:flex;align-items:center
 }
 nav {height:74px;gap:10px}
-h1 {margin-right:auto;font-size:25px;letter-spacing:-1px;font-style:italic;font-weight:850}
+h1 {margin-right:auto;gap:9px;font-size:25px;letter-spacing:-1px;font-style:italic;font-weight:850;line-height:1.1}
 h1 em {color:var(--good)}
-h1 .icon {margin-right:11px;width:36px;height:36px;padding:6px;background:var(--good);color:var(--bg);border-radius:10px;stroke-width:2.6;transform:skew(-8deg)}
+h1 img {flex:none}
 .nav,.manage {gap:8px;border-radius:9px;font-size:14px;min-height:38px;padding:0 13px;color:#c4d0df}
 .nav:hover,.manage:hover,.mech:hover,.speeds button:hover,#price button:hover {background:#273649;color:var(--ink)}
 #store {background:#193532;color:var(--good);border:1px solid #29544d;padding:0 17px}
@@ -286,12 +286,17 @@ dialog td:not(:first-child),dialog th:not(:first-child) {text-align:right;white-
   #price {padding:12px 14px}
   .nav {padding:0 9px}
 }
+@media(min-width:761px) and (max-width:850px) {
+  nav {gap:5px}
+  h1 {font-size:23px}
+  #store {padding:0 11px}
+}
 @media(max-width:760px) {
   :root {--gap:12px}
   .wrap {width:min(94%,580px)}
   nav {height:56px;gap:4px}
-  h1 {font-size:19px;letter-spacing:-.6px}
-  h1 .icon {width:28px;height:28px;margin-right:7px;padding:5px;border-radius:7px}
+  h1 {gap:6px;font-size:19px;letter-spacing:-.7px}
+  h1 img {width:32px;height:32px}
   .nav {padding:0 7px;font-size:12px;gap:4px}
   .nav:not(#store) span {display:none}
   #store {padding:0 9px;min-height:33px}
@@ -336,13 +341,14 @@ dialog td:not(:first-child),dialog th:not(:first-child) {text-align:right;white-
   .note {font-size:12px}
   footer {margin-top:6px}
 }
-@media(max-width:430px) {
+@media(max-width:450px) {
   #store span {display:none}
   #store {padding:0 7px}
 }
 @media(max-width:380px) {
   nav {gap:3px}
-  h1 {font-size:17px}
+  h1 {gap:4px;font-size:clamp(14px,calc(6vw - 5px),17px)}
+  h1 img {width:27px;height:27px}
   .nav {padding:0 5px}
   #store {padding:0 5px}
   button.car {grid-template-columns:55px 1fr auto}

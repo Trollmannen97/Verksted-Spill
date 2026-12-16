@@ -28,7 +28,7 @@ export function exportGame() {
   const url = URL.createObjectURL(new Blob([encode(S)], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
-  a.download = `verkstedsjef-dag-${S.day}-${Date.now()}.json`;
+  a.download = `garasjekongen-dag-${S.day}-${Date.now()}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
@@ -55,7 +55,7 @@ export function openSaves() {
     const error = $('#fileError');
     error.textContent = '';
     if (file.size > MAX_FILE_SIZE) {
-      error.textContent = 'Filen er større enn 2 MB. Velg en lagringsfil fra Verkstedsjef.';
+      error.textContent = 'Filen er større enn 2 MB. Velg en lagringsfil fra Garasjekongen.';
       return;
     }
     try {

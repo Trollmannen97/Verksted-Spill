@@ -35,6 +35,16 @@ assert.equal(hasChanges(), false);
 S.time++;
 assert.equal(hasChanges(), true);
 assert.deepEqual(importSave(encode(S)), S);
+assert.equal(JSON.parse(encode(S)).game, 'garasjekongen');
+
+// Existing saves and exported files from before the name change must still load.
+const previous = JSON.stringify({ ...S, game: 'verkstedsjef', version: 3, savedAt: 100 });
+storage.set('verkstedsjef-v3', previous);
+assert.deepEqual(load(), S);
+assert.deepEqual(importSave(previous), S);
+assert.equal(save(), true);
+assert.equal(JSON.parse(storage.get(SAVE_KEY)).game, 'garasjekongen');
+assert.throws(() => importSave(JSON.stringify({ ...S, game: 'other', version: 3 })));
 
 // A stale page must never overwrite a new day, an intentional reset or a deletion.
 for (const other of [encode({ ...S, day: 2 }), encode(fresh()), null]) {

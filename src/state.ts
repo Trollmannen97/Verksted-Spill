@@ -2,7 +2,7 @@
 // S eksporteres som «live binding»: andre moduler ser alltid gjeldende verdi, men bare
 // denne modulen kan bytte den ut (via setState).
 
-import { decode, encode, FORMAT, parseData } from './saveFormat';
+import { decode, encode, FORMAT, GAME_ID, isGameSave, parseData } from './saveFormat';
 import { FLAG_KEYS, LEVEL_KEYS, LOCS, LEGACY_SAVE_KEY, SAVE_KEY, type Upgrades } from './data';
 import type { Bay, Ledger, Loc, State, Today } from './types';
 
@@ -101,7 +101,7 @@ export function load(): State | null {
     status('ok');
     if (expected === null) return null;
     const s = parseData(expected);
-    if (s.version === FORMAT && s.game === 'verkstedsjef' && s.ended === true) return null;
+    if (isGameSave(s) && s.ended === true) return null;
     if (s.version === FORMAT || s.version === 2) {
       if (s.version === 2) {
         s.today = Object.assign(newToday(), s.today);
@@ -148,7 +148,7 @@ function commit(state: State | null, replace: boolean): boolean {
   try {
     const now = Date.now();
     // Et konkursmerke hindrer en tidligere versjon i å gjenopplive spillet.
-    const raw = state ? encode(state, now) : JSON.stringify({ game: 'verkstedsjef', version: FORMAT, ended: true });
+    const raw = state ? encode(state, now) : JSON.stringify({ game: GAME_ID, version: FORMAT, ended: true });
     localStorage.setItem(SAVE_KEY, raw);
     expected = raw;
     savedAt = state ? now : 0;
