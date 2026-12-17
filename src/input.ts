@@ -7,7 +7,7 @@ import { $ } from './util';
 import type { WorkMode } from './types';
 import { icon } from './icons';
 import { selectBay } from './render';
-import { manageBay, openShop, renderShop } from './panels';
+import { manageBay, openShop, renderShop, showLevels } from './panels';
 
 let resume = 1;
 export function setSpeed(v: number, reset = false): void {
@@ -75,6 +75,7 @@ export function initInput(): void {
   $('#toggle').onclick = () => setSpeed(speed ? 0 : resume);
   $('#acct').onclick = $('#forecast').onclick = openAccounts;
   $('#bank').onclick = openBank;
+  $('#workshopLevel').onclick = showLevels;
   $('#store').onclick = () => openShop();
   $('#help').onclick = showHelp;
   $('#restart').onclick = confirmReset;

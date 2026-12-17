@@ -2,6 +2,10 @@
 
 Kjør `npm run balance`. Skriptet simulerer 30 dager med faste tilfeldighetsfrø per scenario og skriver gjennomsnittstall. Scenarioene er en kontrollert sammenligning, ikke en gjenskaping av en spillers lagring.
 
+Med seks bukker per verksted ga ny start i snitt 758 kr i resultat. På dag 14 med tre verksteder og seks mestere per sted var snittresultatet 237 516 kr. Alle 30 dagene i sistnevnte scenario gikk med overskudd.
+
+## Historisk sammenligning før grensen på seks bukker
+
 - Ny start: én lærling, ingen kjøp, spilleren kjører inn biler og svarer ja til tilleggsarbeid. Dagsoppdrag og langsiktig oppdrag er aktive.
 - Dag 14: tre lokasjoner, ti mestere og servicerådgiver per lokasjon, høyt omdømme, timepris 130 %, verktøy 5, AI 3, lean 15, premium 10 og flere utstyrsoppgraderinger. Vedlikehold utføres ved 80 % slitasje. Ingen nye investeringer gjøres i løpet av dagen.
 - Begge scenarioene kjøres med samme frøserie før og etter endringen. Tilfeldige valgdialoger simulerer ikke en bestemt menneskelig strategi. Tallene sier noe om retning og størrelsesorden, ikke alle mulige spillforløp.

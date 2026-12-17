@@ -1,13 +1,24 @@
 // Spilldata: konstanter, jobber, lokasjoner, ansatte. Ingen logikk her.
 
 export const DAY_LEN = 90;
-// Behold lagringsnøklene og fanelåsen ved navnebytte, slik at spillerne kan fortsette.
+// Eldre spill ligger urørt når vi lagrer med den nye grensen på seks bukker.
 export const LEGACY_SAVE_KEY = 'verkstedsjef-v1';
-export const SAVE_KEY = 'verkstedsjef-v3';
+export const PREVIOUS_SAVE_KEY = 'verkstedsjef-v3';
+export const SAVE_KEY = 'garasjekongen-v4';
 export const HARD_AT = 10000;
 export const BANKRUPTCY_LIMIT = -10000;
 export const AGA = 0.141; // arbeidsgiveravgift
-export const MAX_BAYS = 10;
+// Én løftebukk per nivå. Nivået følger alltid den enkelte lokasjonen.
+export const WORKSHOP_LEVELS = [
+  { name: 'Garasje', benefit: 'Vanlige reparasjoner for privatkunder' },
+  { name: 'Lite verksted', benefit: 'Drosjer og bedriftskunder' },
+  { name: 'Lokalverksted', benefit: 'Firmabilavtale i butikken' },
+  { name: 'Fagverksted', benefit: 'Bedre betalte registerreimjobber' },
+  { name: 'Premiumverksted', benefit: 'Eksklusive VIP-biler med tredobbel betaling' },
+  { name: 'Storverksted', benefit: 'Mulighet til å kjøpe neste verksted' },
+] as const;
+export const MAX_BAYS = WORKSHOP_LEVELS.length;
+export const liftCost = (current: number) => Math.round(5000 * Math.pow(1.65, current - 1));
 export const LOAN_RATE = 0.015;
 export const ADVISOR_WAGE = 400;
 export const BONUS = 300;
@@ -25,7 +36,7 @@ export const EQUIPMENT_COSTS = [
 export const PRICE_MIN = 0.7, PRICE_MAX = 1.5;
 
 // ---------- jobber ----------
-export type JobKey = 'service' | 'dekk' | 'brems' | 'feil' | 'glass' | 'lakk' | 'elbil';
+export type JobKey = 'service' | 'dekk' | 'brems' | 'feil' | 'glass' | 'lakk' | 'elbil' | 'reim';
 export type UnlockKey = 'glass' | 'lakk' | 'elbil';
 export interface Job { name: string; icon: string; work: number; pay: [number, number]; w: number; need?: UnlockKey }
 
@@ -34,6 +45,7 @@ export const JOBS: Record<JobKey, Job> = {
   dekk:    { name: 'Dekkskift',     icon: '🛞', work: 4,  pay: [90, 140],  w: 4 },
   brems:   { name: 'Bremser',       icon: '🛑', work: 10, pay: [250, 350], w: 3 },
   feil:    { name: 'Feilsøking',    icon: '💡', work: 13, pay: [300, 440], w: 2 },
+  reim:    { name: 'Registerreim',  icon: '⚙️', work: 15, pay: [610, 790], w: 3 },
   glass:   { name: 'Frontrute',     icon: '🪟', work: 7,  pay: [280, 380], w: 3, need: 'glass' },
   lakk:    { name: 'Skade & lakk',  icon: '🎨', work: 18, pay: [550, 800], w: 2, need: 'lakk' },
   elbil:   { name: 'Elbil-batteri', icon: '🔋', work: 11, pay: [380, 520], w: 3, need: 'elbil' },
@@ -50,6 +62,8 @@ export const LOCS: LocDef[] = [
   { name: 'Fornebu', price: 700000, rent: 6500 },
   { name: 'Økern', price: 1000000, rent: 8000 },
 ];
+
+export const MAX_CHAIN_BAYS = MAX_BAYS * LOCS.length;
 
 // ---------- kunder ----------
 export const CARS = ['🚗', '🚙', '🚐', '🏎️', '🚘', '🛻'];

@@ -41,6 +41,8 @@ export interface Bay { wear?: number; maintenance?: number; mode?: WorkMode; mec
 
 export interface Loc {
   nextCar?: number;
+  /** Påbegynte jobber fra eldre lagringer venter på første ledige bukk. */
+  transfers?: Car[];
   name: string; bays: Bay[]; queue: Car[]; spawn: number; advisor: boolean; queueUp: number;
   /** Biler som kommer tilbake med reklamasjon om t sekunder. */
   back?: { t: number; car: Car }[];

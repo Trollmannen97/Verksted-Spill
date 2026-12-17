@@ -1,4 +1,4 @@
-import { DAY_LEN, JOBS, LEVELS, PRICE_MAX, PRICE_MIN, STAFF, STAFF_KEYS } from './data';
+import { DAY_LEN, JOBS, LEVELS, PRICE_MAX, PRICE_MIN, STAFF, STAFF_KEYS, WORKSHOP_LEVELS } from './data';
 import { acceptChance, dayForecast, demandF, payMult, price } from './economy';
 import { customer, MODES, wear, workMode } from './workshop';
 import { canWork, fatigue, faultText, mechRate, morale } from './game';
@@ -76,13 +76,13 @@ function renderQueue() {
     <button data-price="1" ${p >= PRICE_MAX ? 'disabled' : ''} aria-label="Øk timepris">+</button>`);
 }
 
-function decision(c: Car, i: number, name: string, rate: number) {
-  if (c.fault) return `<div class="ask"><b>${name} fant ${faultText(c.fault.job)}.</b>
-    <span>+${kr(c.fault.pay * payMult())} hvis kunden sier ja (${Math.round(acceptChance(c) * 100)} % sjanse)</span>
+function decision(c: Car, i: number, name: string, rate: number, compact: boolean) {
+  if (c.fault) return `<div class="ask"><b>${compact ? 'Skjult feil · ' + JOBS[c.fault.job].name : name + ' fant ' + faultText(c.fault.job) + '.'}</b>
+    <span>+${kr(c.fault.pay * payMult())} · ${Math.round(acceptChance(c) * 100)} % sjanse for ja</span>
     <div><button class="btn" data-fault="${i}" data-call="1">Ring kunden</button>
     <button class="btn alt" data-fault="${i}" data-call="0">Ti stille</button></div>
     <div class="bar"><i id="fb-${i}"></i></div></div>`;
-  if (c.ask) return `<div class="ask"><b>${c.ask.line}</b>
+  if (c.ask) return `<div class="ask"><b>${compact ? 'Legge til ' + JOBS[c.ask.job].name.toLowerCase() + '?' : c.ask.line}</b>
     <span>+${kr(c.ask.pay * payMult())} · ca. ${Math.ceil(c.ask.work / rate)} sek ekstra</span>
     <div><button class="btn" data-ask="${i}" data-yes="1">Ja takk</button>
     <button class="btn alt" data-ask="${i}" data-yes="0">Nei takk</button></div>
@@ -108,23 +108,29 @@ function renderBay(el: HTMLElement, b: Bay, i: number) {
   const info = c ? [c.model, tag(c), ...c.extra.map(j => JOBS[j].name)].join(' · ') : '';
   const next = cur().queue.find(x => x.id === cur().nextCar);
   const first = i === 0;
+  const compact = cur().bays.length >= 3;
+  const state = status(b);
+  const warn = waiting || wear(b) >= 80 || !m;
+  const label = compact && wear(b) >= 80 && wear(b) < 100 && !b.maintenance && !waiting && !b.sick && !b.rest && !!m
+    ? 'Høy slitasje' : state;
+  const showLabel = !compact || warn || !!(b.maintenance || b.rest || b.sick || c?.stuck || S.fx.blackout);
   const mode = (c && c.mode !== (b.mode ?? 'normal') ? 'Neste · ' : '') + MODES[b.mode ?? 'normal'].label;
   const start = !speed && first;
   const idle = canWork(b);
   patch(el, `
-    <div class="heading">${icon('garage')}<h2>Løftebukk ${i+1}</h2>
-      <span class="status ${waiting || wear(b)>=80 || !m ? 'warn' : ''}">${status(b)}</span>
-      <button class="manage" data-manage="${i}" aria-label="Administrer løftebukk ${i+1} og mekaniker">${icon('settings')} ${mode}</button>
+    <div class="heading">${icon('garage')}<h2>${compact ? 'Bukk' : 'Løftebukk'} ${i+1}</h2>
+      ${showLabel ? `<span class="status ${warn ? 'warn' : ''}">${label}</span>` : ''}
+      <button class="manage${m ? '' : ' vacant'}" data-manage="${i}" title="${mode}" aria-label="Administrer løftebukk ${i+1} og mekaniker ${m?.name ?? ''}">${compact ? (m?.name ?? '') + icon('settings') : icon('settings') + ' ' + mode}</button>
     </div>
     <div class="scene">
       <canvas width="288" height="104" aria-label="Verksted med ${c?.model ?? 'ledig løftebukk'}"></canvas>
-      ${c && m ? decision(c,i,m.name,mechRate(m,c.job)*workMode(c).speed) : ''}
+      ${c && m ? decision(c,i,m.name,mechRate(m,c.job)*workMode(c).speed,compact) : ''}
       ${c && m && speed && !waiting && !b.maintenance && !c.stuck && wear(b)<100 && !S.fx.blackout ? '<div class="sparks"></div>' : ''}
     </div>
     <div class="job">
-      <div class="jobtext"><strong>${c ? JOBS[c.job].name : idle ? 'Klar for neste bil' : status(b)}</strong>
+      <div class="jobtext" title="${info}"><strong>${c ? JOBS[c.job].name : idle ? (compact ? 'Ledig bukk' : 'Klar for neste bil') : state}</strong>
         ${c ? '<b>' + quote(c) + '</b>' : ''}
-        <small>${info || (idle ? 'Velg en bil i kundekøen' : m?.name ?? 'Du trenger en mekaniker')}</small></div>
+        ${compact ? '' : `<small>${info || (idle ? 'Velg en bil i kundekøen' : m?.name ?? 'Du trenger en mekaniker')}</small>`}</div>
       ${start ? `<button class="btn start" data-play>${icon('play')}${S.time ? 'Fortsett' : 'Start dagen'}</button>`
       : !m ? '<button class="btn" data-hire>Ansett</button>'
       : wear(b)>=100 && !b.maintenance ? `<button class="btn" data-manage="${i}">Vedlikehold</button>`
@@ -132,14 +138,14 @@ function renderBay(el: HTMLElement, b: Bay, i: number) {
       : '<span class="eta" id="eta-' + i + '"></span>'}
       ${c && !start ? '<div class="bar"><i id="wb-' + i + '"></i></div>' : ''}
     </div>
-    <button class="mech" data-manage="${i}">
+    ${compact ? '' : `<button class="mech" data-manage="${i}">
       ${m ? `<span class="portrait"><canvas width="18" height="18"></canvas></span>
         <span class="name">${m.name}<small>${LEVELS[m.lvl].title}</small></span>
         <span title="Energi">${icon('energy')}<span id="energy-${i}"></span></span>
         <span title="Humør">${icon('mood')}<span id="mood-${i}"></span></span>` : '<span class="name">Ingen mekaniker</span>'}
       <span class="${wear(b)>=80 ? 'neg' : ''}">${icon('wrench')}<span>Slitasje <b id="wear-${i}"></b></span></span>
       ${icon('next')}
-    </button>`);
+    </button>`}`);
   const scene = el.querySelector('canvas')!;
   const key = [c?.id, !!m, i, S.cur].join('/');
   if (scene.dataset.key !== key) {
@@ -159,7 +165,7 @@ function baySwitches() {
   const { bays } = cur();
   if (activeBay >= bays.length) activeBay = 0;
   patch($('#switches'), bays.length < 2 ? '' : bays.map((b,i) => {
-    const alert = b.car?.ask || b.car?.fault || wear(b)>=100;
+    const alert = b.car?.ask || b.car?.fault || wear(b)>=80;
     const label = alert ? ' !' : canWork(b) ? ' · Ledig' : '';
     return `<button class="btn alt ${activeBay === i ? 'on' : ''} ${alert ? 'alert' : ''}" data-select="${i}" aria-pressed="${activeBay===i}" aria-label="Løftebukk ${i+1}, ${status(b)}">${i+1}${label}</button>`;
   }).join(''));
@@ -178,6 +184,9 @@ export function render() {
   renderQueue();
   baySwitches();
   const bays = $('#bays');
+  const level = L.bays.length;
+  bays.classList.toggle('overview',level >= 3);
+  patch($('#workshopLevel'), `${icon('garage')} Nivå ${level} · ${WORKSHOP_LEVELS[level-1].name} ${icon('next')}`);
   while (bays.children.length > L.bays.length) bays.lastElementChild!.remove();
   L.bays.forEach((b,i) => {
     const el = bays.children.item(i) as HTMLElement | null ?? bays.appendChild(document.createElement('article'));
@@ -185,11 +194,13 @@ export function render() {
     el.dataset.bay = String(i);
     renderBay(el,b,i);
   });
-  text('hard', S.hard ? 'Storverksted · vekst ' + Math.round(growthStage()*100) + ' %' : '');
+  text('hard', S.hard ? 'Vekst ' + Math.round(growthStage()*100) + ' %' : '');
   text('rush', S.rush ? 'Dekksesong' : '');
   const team = STAFF_KEYS.filter(k => S.staff[k]).map(k => STAFF[k].n);
   if (L.advisor) team.unshift('Servicerådgiver');
-  text('office',team.join(' · '));
+  const staff = $('#office');
+  staff.title = team.join(' · ');
+  staff.textContent = team.length > 2 ? `${team.length} støtteansatte` : staff.title;
   patch($('#tabs'), S.locs.length > 1 ? S.locs.map((loc,i) =>
     `<button class="btn alt ${i === S.cur ? 'on' : ''}" id="tab-${i}" data-loc="${i}">${loc.name} · ${loc.queue.length} i kø</button>`).join('') : '');
   text('money',kr(S.money));

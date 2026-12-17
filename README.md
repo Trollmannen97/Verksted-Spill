@@ -2,7 +2,20 @@
 
 Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar imot biler, ansetter folk og prøver å holde både kundene og regnskapet fornøyd.
 
-**▶️ Spill her:** https://trollmannen97.github.io/Verksted-Spill/
+**▶️ Spill her:** https://garasjekongen.no/
+
+## Verkstednivåer
+
+Hver løftebukk gir ett nivå på den aktuelle lokasjonen. Trykk på nivået i spillet for å se hva som åpner seg.
+
+1. Garasje med privatkunder
+2. Lite verksted med taxi og bedriftskunder
+3. Lokalverksted med mulighet til å kjøpe firmabilavtale
+4. Fagverksted med registerreimjobber
+5. Premiumverksted med VIP-biler
+6. Storverksted med seks bukker. Når det nyeste verkstedet når dette nivået, kan du kjøpe neste lokasjon.
+
+Ved oppgradering fra eldre lagringer beholder hvert verksted de seks bukkene med høyest kvalifiserte mekanikere. Du får tilbake kjøpsprisen for overskytende bukker og ansettelseskostnaden for mekanikerne som går ut. Påbegynte jobber fortsetter etter hvert som det blir ledig plass.
 
 ## Slik spiller du
 - Trykk **Start dagen**. Den første bilen står på bukken. Fiks fem biler for å nå dagens mål. De tre første dagene kommer det færre kunder mens du lærer spillet.
@@ -42,7 +55,7 @@ Et lite tycoon-spill i nettleseren der du driver ditt eget bilverksted. Du tar i
 
 ## Underveis
 - 🎲 Tilfeldige hendelser: strømbrudd, influencere, VIP-kunder, bokettersyn og mer.
-- 🔥 Ved 10 000 kr i egenkapital låses storverksted opp. Det utløser ikke lenger et umiddelbart kostnadshopp.
+- 🔥 Ved 10 000 kr i egenkapital starter vekstfasen. Det utløser ikke lenger et umiddelbart kostnadshopp.
 - Vekstnivået følger gjennomsnittlig driftsomsetning fra de siste tre avsluttede dagene. Tillegg starter over 6 000 kr/dag og øker jevnt til fullt nivå ved 60 000 kr/dag. Oppdragsbonuser, tips og racingpremier holdes utenfor; lån og sparepenger påvirker ikke nivået.
 - Lønnstillegg, hovedleie, kjedeavgift, resultatbonus, renhold og HMS følger vekstnivået. Kundetålmodighet, tilstrømming, omdømmetap, tretthet, hendelser og prisbonus endres i samme tempo. Nivået er fast gjennom dagen og kan også falle når omsetningen går ned.
 - Regnskapet og dagsrapporten viser vekstnivået. Eldre lagringer får samme ordning automatisk; når gammel historikk mangler separat driftsomsetning, brukes historisk totalinntekt som overgangsgrunnlag.

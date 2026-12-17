@@ -7,6 +7,7 @@ import { S, markDirty, qMax, where } from './state';
 import type { Car, Loc } from './types';
 import { log, toast } from './ui';
 import { kr, pick, rnd } from './util';
+import { acceptsVIP } from './workshop';
 import { growthStage } from './growth';
 
 interface GameEvent {
@@ -62,7 +63,7 @@ const EVENTS: GameEvent[] = [
     S.fx.snow = 25; toast('❄️ Første snøfall! Folk strømmer til for vinterdekk.', 'good');
     for (const L of S.locs) { spawnCar('dekk', false, L); spawnCar('dekk', false, L); } } },
 
-  { w: 2, ok: L => L.queue.length < qMax(L) && S.served >= 3, run(L) {
+  { w: 2, ok: L => acceptsVIP(L) && L.queue.length < qMax(L) && S.served >= 3, run(L) {
     const c = spawnCar(null, true, L);
     if (c) toast(`⭐ VIP! ${c.owner} kom inn med en sjelden veteranbil. Betaler tre ganger så mye, men har dårlig tid!${where(L)}`, 'good'); } },
 

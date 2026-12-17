@@ -1,6 +1,6 @@
 // Én synlig spillfane kan lagre om gangen. Låsen holdes mens fanen er
 // synlig, slik at siste lagring ved fanebytte kan skje synkront.
-import { LEGACY_SAVE_KEY, SAVE_KEY } from './data';
+import { LEGACY_SAVE_KEY, PREVIOUS_SAVE_KEY, SAVE_KEY } from './data';
 import { allowWrites, checkCurrent, hasChanges, onSaveStatus, rememberSnapshot, save, saveStatus } from './state';
 import { exportGame, openSaves, updateSaveStatus } from './savePanel';
 import { decisionPending } from './ui';
@@ -76,7 +76,8 @@ export function initSession(wake: () => void) {
       if (!active && !signal.aborted) showGuard(false);
     }, 150);
     signal.addEventListener('abort', () => clearTimeout(waiting), {once:true});
-    navigator.locks.request(SAVE_KEY, {signal}, async () => {
+    // Del lås med faner som fremdeles kjører forrige versjon.
+    navigator.locks.request(PREVIOUS_SAVE_KEY, {signal}, async () => {
       if (signal.aborted) return;
       clearTimeout(waiting);
       activate();
@@ -86,7 +87,7 @@ export function initSession(wake: () => void) {
   }
 
   window.addEventListener('storage', e => {
-    if (active && (!e.key || e.key === SAVE_KEY || e.key === LEGACY_SAVE_KEY)) checkCurrent();
+    if (active && (!e.key || e.key === SAVE_KEY || e.key === PREVIOUS_SAVE_KEY || e.key === LEGACY_SAVE_KEY)) checkCurrent();
   });
   document.addEventListener('visibilitychange', () => document.hidden ? leave() : enter());
   window.addEventListener('pagehide', leave);

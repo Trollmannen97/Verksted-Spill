@@ -1,13 +1,15 @@
 // Oppdrag (daglige og langsiktige) og milepæler.
 
-import { JOBS, JOB_KEYS, MAX_BAYS, STAFF_KEYS } from './data';
+import { JOBS, JOB_KEYS, MAX_BAYS, MAX_CHAIN_BAYS, STAFF_KEYS } from './data';
 import { addRep, income } from './economy';
 import { S, allBays, equity, markDirty } from './state';
 import type { Mission } from './types';
 import { floatAt, toast } from './ui';
 import { $, kr, pick, sum } from './util';
 
-const unlockedJobs = () => JOB_KEYS.filter(k => { const n = JOBS[k].need; return !n || S.up[n]; });
+import { offersJob } from './workshop';
+
+const unlockedJobs = () => JOB_KEYS.filter(k => S.locs.some(L => offersJob(L, k, S.up)));
 
 interface DailyDef {
   type: string;
@@ -59,7 +61,8 @@ export function makeLong(): Mission {
     { type: 'staff', target: st, text: `Ha ${st} ansatt${st > 1 ? 'e' : ''} i kontor og ledelse`, reward: 1500 + 700 * l },
     { type: 'cash', target: 5000 * (1 + l) * (1 + l), text: `Ha ${kr(5000 * (1 + l) * (1 + l))} i egenkapital (kasse minus gjeld)`, reward: 1000 + 1000 * l },
     { type: 'served', target: 25 * (1 + l), text: `Fiks ${25 * (1 + l)} biler totalt`, reward: 1000 + 800 * l },
-  ].filter(o => LONGP[o.type]() < o.target);
+  ].filter(o => LONGP[o.type]() < o.target &&
+    (!['bays', 'mester'].includes(o.type) || o.target <= MAX_CHAIN_BAYS));
   const first = S.day === 1 && !l && opts.find(o => o.type === 'served');
   const o = first || (opts.length ? pick(opts) : { type: 'served', target: S.served + 50, text: `Fiks ${S.served + 50} biler totalt`, reward: 3000 });
   return { ...o, long: true };
@@ -97,8 +100,7 @@ const GOALS: [string, string, () => boolean][] = [
   ['k10', '10 000 kr i egenkapital 💰', () => equity() >= 10000],
   ['k50', '50 000 kr – tid for julebord? 🎄', () => equity() >= 50000],
   ['five', '5 stjerner! Kundene elsker deg. ⭐', () => S.rep >= 4.95],
-  ['six', '6 løftebukker – nå begynner det å ligne noe!', () => S.locs.some(L => L.bays.length >= 6)],
-  ['full', 'Fullt verksted: 10 løftebukker! 🏭', () => S.locs.some(L => L.bays.length >= MAX_BAYS)],
+  ['full', 'Storverksted! Seks løftebukker på samme sted.', () => S.locs.some(L => L.bays.length >= MAX_BAYS)],
   ['m5', '5 oppdrag fullført 🎯', () => (S.done.missions || 0) >= 5],
   ['m20', '20 oppdrag fullført – konsernets favoritt 🏅', () => (S.done.missions || 0) >= 20],
   ['master', 'Første mester på laget 🎓', () => allBays().some(b => b.mech && b.mech.lvl === 3)],

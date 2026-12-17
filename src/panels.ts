@@ -1,5 +1,5 @@
 // Valg som stopper klokka mens spilleren planlegger.
-import { BONUS, LEVELS } from './data';
+import { BONUS, LEVELS, LOCS, MAX_BAYS, WORKSHOP_LEVELS } from './data';
 import { employmentCost, wage } from './economy';
 import { fatigue, morale, trainCost } from './game';
 import { CATS, setShopTab, shopItems, shopTab, type ShopItem } from './shop';
@@ -10,8 +10,21 @@ import { MAINTENANCE_COST, MAINTENANCE_TIME, MODES, wear } from './workshop';
 
 const plain = (name: string) => name.replace(/^[^\p{L}]+/u, '');
 
+export function showLevels(): void {
+  const level = cur().bays.length;
+  const expand = level === MAX_BAYS && S.locs.length < LOCS.length;
+  showModal(`<h3>Verkstednivåer</h3>
+    <p>${cur().name} · Én ny bukk gir ett nytt nivå.</p>
+    <ol class="levels">${WORKSHOP_LEVELS.map((stage,i) => `
+      <li class="${i + 1 < level ? 'reached' : ''}" ${i + 1 === level ? 'aria-current="step"' : ''}>
+        <b>${i + 1}</b><div><strong>${stage.name}</strong><small>${stage.benefit}</small></div>
+      </li>`).join('')}</ol>
+    ${level < MAX_BAYS || expand ? `<button class="btn" id="levelShop">${expand ? 'Se ekspansjon' : 'Se neste løftebukk'}</button>` : '<button class="btn alt" data-close>Ferdig</button>'}`, false, true);
+  if (level < MAX_BAYS || expand) $('#levelShop').onclick = () => openShop(expand ? 8 : 0);
+}
+
 export function openShop(tab = shopTab): void {
-  showModal(`<h3>Butikk</h3><p class="note">Kasse <b id="balance"></b> · ${cur().name}</p>
+  showModal(`<h3>Butikk</h3><p class="note">Kasse <b id="balance"></b> · ${cur().name}</p><div id="shopLevel"></div>
     <div id="shoptabs"></div><div id="shop"></div>`, true, true);
   renderShop(tab);
 }
@@ -21,6 +34,8 @@ export function renderShop(tab: number): void {
   const items = shopItems();
   const canBuy = (it: ShopItem) => it.ok && S.money >= it.cost;
   $('#balance').textContent = kr(S.money);
+  const n = cur().bays.length;
+  $('#shopLevel').textContent = `Nivå ${n} · ${WORKSHOP_LEVELS[n - 1].name} · ${n}/${MAX_BAYS} bukker`;
   $('#shoptabs').innerHTML = CATS.map((cat, i) => {
     const n = items.filter(it => it.cat === i && canBuy(it)).length;
     return `<button class="btn alt ${i === tab ? 'on' : ''}" data-stab="${i}">${plain(cat)}${n ? ' · ' + n : ''}</button>`;
@@ -30,7 +45,7 @@ export function renderShop(tab: number): void {
     <div class="item ${it.own ? 'owned' : ''}">
       <div><b>${plain(it.n)}${it.local && S.locs.length > 1 ? ' · ' + cur().name : ''}</b>
       <div class="note">${!it.ok && !it.own && it.why ? it.why + ' · ' : ''}${it.d}</div></div>
-      <button class="btn" data-buy="${it.key}" ${canBuy(it) ? '' : 'disabled'}>${it.own ? 'Kjøpt' : kr(it.cost)}</button>
+      <button class="btn" data-buy="${it.key}" ${canBuy(it) ? '' : 'disabled'}>${it.own ? (it.key === 'lift' ? 'Maks nådd' : 'Kjøpt') : kr(it.cost)}</button>
     </div>`).join('');
 }
 

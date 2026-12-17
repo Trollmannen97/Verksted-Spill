@@ -3,7 +3,7 @@
 // denne modulen kan bytte den ut (via setState).
 
 import { decode, encode, FORMAT, GAME_ID, isGameSave, parseData } from './saveFormat';
-import { FLAG_KEYS, LEVEL_KEYS, LOCS, LEGACY_SAVE_KEY, SAVE_KEY, type Upgrades } from './data';
+import { FLAG_KEYS, LEVEL_KEYS, LOCS, LEGACY_SAVE_KEY, PREVIOUS_SAVE_KEY, SAVE_KEY, type Upgrades } from './data';
 import type { Bay, Ledger, Loc, State, Today } from './types';
 
 export let S: State;
@@ -11,7 +11,7 @@ export function setState(s: State): void {
   S = s;
   // Tildel aldri en ny bil samme ID som en bil på vei tilbake på garanti.
   for (const L of S.locs) {
-    const cars = [...L.queue, ...L.bays.map(b => b.car), ...(L.back ?? []).map(r => r.car)];
+    const cars = [...L.queue, ...(L.transfers ?? []), ...L.bays.map(b => b.car), ...(L.back ?? []).map(r => r.car)];
     for (const c of cars) if (c) idCounter = Math.max(idCounter, c.id + 1);
   }
 }
@@ -80,7 +80,7 @@ let lastSnapshot = '';
 let writable = true;
 export function allowWrites(value: boolean) { writable = value; }
 function readRaw() {
-  return localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
+  return localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(PREVIOUS_SAVE_KEY) ?? localStorage.getItem(LEGACY_SAVE_KEY);
 }
 export function checkCurrent(): boolean {
   if (saveStatus === 'conflict') return false;
@@ -102,7 +102,7 @@ export function load(): State | null {
     if (expected === null) return null;
     const s = parseData(expected);
     if (isGameSave(s) && s.ended === true) return null;
-    if (s.version === FORMAT || s.version === 2) {
+    if (s.version != null && s.version !== 1) {
       if (s.version === 2) {
         s.today = Object.assign(newToday(), s.today);
         s.up = Object.assign(freshUpgrades(), s.up);
@@ -111,7 +111,6 @@ export function load(): State | null {
       savedAt = s.savedAt ?? 0;
       return state;
     }
-    if (s.version != null && s.version !== 1) throw new Error('Ukjent format');
     // Eldre lagringer starter ved dagens begynnelse.
     if (!s.locs) {
       s.locs = [{ name: LOCS[0].name, bays: s.bays, advisor: !!s.up?.advisor, queueUp: s.up?.queue || 0 }];

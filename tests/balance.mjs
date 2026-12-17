@@ -3,7 +3,7 @@ import { fresh, setState, S, newLoc } from '../src/state.ts';
 import { prepareOpening, spawnCar, assign, tick, maintain, answerAsk, answerFault } from '../src/game.ts';
 import { bookDayEnd } from '../src/economy.ts';
 import { newDaily, makeLong } from '../src/missions.ts';
-import { STAFF_KEYS } from '../src/data.ts';
+import { MAX_BAYS, STAFF_KEYS } from '../src/data.ts';
 import { sum } from '../src/util.ts';
 const el = () => ({ style:{}, classList:{toggle(){}}, children:[], prepend(){}, innerHTML:'', querySelectorAll:()=>[], getBoundingClientRect:()=>({left:0,top:0,width:0}), appendChild(){}, remove(){} });
 globalThis.document = {querySelector:()=>el(),createElement:el,getElementById:()=>null,body:el()};
@@ -25,7 +25,7 @@ try {
         S.day=14;S.money=400000;S.life=1000000;S.hard=true;S.rep=5;S.price=1.3;
         S.hist=[{day:13,inc:720230,exp:658740,tax:9223,net:52267,cash:400000}];
         S.locs.push(newLoc('Lillestrøm','Kari'),newLoc('Ryen','Per'));
-        S.locs.forEach(L=>{L.advisor=true;L.queueUp=7;L.bays=Array.from({length:10},(_,i)=>({mech:{name:'Mekaniker '+i,lvl:3},car:null}));});
+        S.locs.forEach(L=>{L.advisor=true;L.queueUp=7;L.bays=Array.from({length:MAX_BAYS},(_,i)=>({mech:{name:'Mekaniker '+i,lvl:3},car:null}));});
         Object.assign(S.up,{tools:5,ai:3,lean:15,premium:10,brand:10,coffee:3,booking:3,autodeler:3,hotel:5,lade:3,
           lager:true,diag:true,dekkrobot:true,vaskrobot:true,vask:true,glass:true,lakk:true,elbil:true,pauserom:true,app:true,sol:true,valet:true,showroom:true,hytte:true,laan:true});
         STAFF_KEYS.filter(k=>k!=='selger').forEach(k=>S.staff[k]=true);

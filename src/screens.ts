@@ -102,8 +102,8 @@ export function choice(title: string, text: string, opts: ChoiceOpt[]): void {
 // ---------- store øyeblikk ----------
 export function goHard(): void {
   S.hard = true; markDirty(); save();
-  showModal(`<h3>🔥 Storverksted!</h3>
-    <p>Du har passert ${kr(HARD_AT)} i egenkapital og låst opp storverksted. Kostnadene følger nå omsetningen gradvis.</p>
+  showModal(`<h3>Verkstedet vokser!</h3>
+    <p>Du har passert ${kr(HARD_AT)} i egenkapital. Kostnadene følger nå omsetningen gradvis.</p>
     <ul>
       <li>Ingen veksttillegg før gjennomsnittlig dagsomsetning passerer ${kr(GROWTH_START)}.</li>
       <li>Tilleggene øker jevnt frem til ${kr(GROWTH_FULL)} i gjennomsnittlig dagsomsetning.</li>
@@ -181,7 +181,7 @@ function nextDay(): void {
 export function showHelp(): void {
   showModal(`<h3>Slik spiller du</h3>
     <p>Start dagen og velg neste bil i køen. Når en bukk blir ledig, kjører den valgte bilen inn. Trykk på bilen igjen for å angre. Tiden ved bilen viser hvor lenge kunden vil vente.</p>
-    <p>Trykk på mekanikeren for å velge arbeidsmåte, gi pause eller bonus, kjøpe kurs og vedlikeholde bukken. Ved 100 % slitasje stopper arbeidet.</p>
+    <p>Trykk på nivået for å se hva neste løftebukk låser opp. Trykk på mekanikeren for å velge arbeidsmåte, gi pause eller bonus, kjøpe kurs og vedlikeholde bukken. Ved 100 % slitasje stopper arbeidet.</p>
     <p>Høyere timepris gir mer per jobb, men færre kunder. Ring kunden om skjulte feil for å unngå gratis garantiarbeid. Følg dagsestimatet for å se om du går i pluss etter kostnader og skatt.</p>
     <p>Kassa må være på minst ${kr(BANKRUPTCY_LIMIT)} etter oppgjøret. Du kan låne penger i banken.</p>
     <p class="note">Mellomrom gir pause. B åpner banken, R regnskap og U butikken. Bytt sted med 1–5. Spillet lagres lokalt hvert tiende sekund mens du spiller. Åpne Lagring for å flytte spillet til en annen enhet.</p>

@@ -2,12 +2,15 @@ import './style.css';
 import { prepareOpening, tick } from './game';
 import { initInput, setSpeed } from './input';
 import { render, update } from './render';
-import { fresh, isDirty, load, onDirty, setState, speed } from './state';
+import { REFUND } from './saveFormat';
+import { kr } from './util';
+import { S, fresh, isDirty, load, onDirty, setState, speed } from './state';
 import { active, initSession } from './session';
-import { modalOpen } from './ui';
+import { log, modalOpen } from './ui';
 
 setState(load() ?? fresh());
 prepareOpening();
+if (S.led.fin[REFUND]) log(`Maks seks bukker per verksted. ${kr(S.led.fin[REFUND])} tilbake for ekstra bukker og bemanning. Påbegynte jobber fortsetter automatisk.`, 'good');
 initInput();
 setSpeed(0);
 render();

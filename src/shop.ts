@@ -1,12 +1,12 @@
 // Butikken: alt som kan kjøpes, og hva som skjer når du kjøper det.
 
-import { ADVISOR_WAGE, EQUIPMENT_COSTS, LEVELS, LEVEL_KEYS, LOCS, MAX_BAYS, NAMES, STAFF, STAFF_KEYS, type FlagKey, type LevelKey } from './data';
+import { ADVISOR_WAGE, EQUIPMENT_COSTS, LEVELS, LEVEL_KEYS, LOCS, MAX_BAYS, WORKSHOP_LEVELS, liftCost, NAMES, STAFF, STAFF_KEYS, type FlagKey, type LevelKey } from './data';
 import { expense, invest, partsRate, wage, wageMult, employmentCost } from './economy';
 import { openLoc } from './screens';
 import { S, allBays, cur, markDirty, qMax } from './state';
 import { floatAt, toast } from './ui';
 import { kr, pick } from './util';
-import { specialistSpeed, skillQuality } from './workshop';
+import { acceptsFleet, specialistSpeed, skillQuality } from './workshop';
 
 export const CATS = ['🏗️ Verksted', '👷 Mekanikere', '🧑‍💼 Kontor', '☕ Kunder', '💰 Inntekt', '🤖 Smart', '🏆 Prestisje', '♾️ Forbedring', '📍 Ekspansjon'];
 
@@ -30,11 +30,12 @@ const isLevel = (k: string): k is LevelKey => (LEVEL_KEYS as readonly string[]).
 export function shopItems(): ShopItem[] {
   const L = cur(), bays = L.bays, u = S.up, wm = wageMult();
   const freeBay = bays.some(b => !b.mech);
+  const nextLevel = WORKSHOP_LEVELS[bays.length];
   const starterLift = S.locs.length === 1 && bays.length === 1;
   const lvl = (k: LevelKey, max?: number) => max ? `nivå ${u[k]}/${max}` : `nivå ${u[k]} → ${u[k] + 1}`;
   const req = (cond: boolean, why: string): Partial<ShopItem> => cond ? {} : { ok: false, why, own: false };
   const items: ShopItem[] = [
-    { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: `Plass til en bil til (${bays.length}/${MAX_BAYS})${starterLift ? ' · Startpris på første ekstra løftebukk' : ''}`, cost: starterLift ? 2000 : Math.round(5000 * Math.pow(1.65, bays.length - 1)), ok: bays.length < MAX_BAYS },
+    { cat: 0, key: 'lift', local: true, n: 'Ny løftebukk', d: nextLevel ? `${nextLevel.name} · ${nextLevel.benefit}. Ansett en mekaniker etter kjøpet.` : 'Storverksted · Alle seks bukkene er på plass.', cost: starterLift ? 2000 : liftCost(bays.length), ok: !!nextLevel },
     { cat: 0, key: 'tools', n: 'Bedre verktøy', d: `+20 poeng fartsbonus per nivå (avtakende samlet effekt) (nivå ${u.tools}/5)`, cost: 1200 * Math.pow(2.2, u.tools), ok: u.tools < 5 },
     { cat: 0, key: 'diag', n: 'Diagnoseverktøy', d: '+100 poeng fartsbonus på feilsøking (avtakende samlet effekt)', cost: 8000, ok: !u.diag },
     { cat: 0, key: 'lager', n: 'Eget delelager', d: 'Aldri forsinkede deler, varekost 38 % → 33 %', cost: 12000, ok: !u.lager },
@@ -43,7 +44,7 @@ export function shopItems(): ShopItem[] {
     { cat: 0, key: 'elbil', n: 'Elbil-sertifisering', d: 'Låser opp batterijobber på elbil', cost: 30000, ok: !u.elbil },
     { cat: 0, key: 'lakk', n: 'Lakkboks', d: 'Låser opp skade & lakk – store jobber', cost: 60000, ok: !u.lakk },
   ];
-  for (let l = 1; l <= 3; l++) items.push({ cat: 1, local: true, key: 'hire' + l, n: `Ansett ${LEVELS[l].title.toLowerCase()}`, d: `Fart ×${LEVELS[l].speed}${l >= 2 ? ` · +${Math.round((specialistSpeed(l,'brems')-1)*100)} % fart på bremser, feilsøking, lakk og elbil · ${Math.round((1-skillQuality(l))*100)} % lavere risiko for slurv` : ''} · lønn ${kr(wage({name: '', lvl: l}))}/dag · totalt ca. ${kr(employmentCost(wage({name: '', lvl: l})))}/dag med arbeidsgiverkostnader`, cost: LEVELS[l].hire, ok: freeBay, why: 'Trenger ledig løftebukk' });
+  for (let l = 1; l <= 3; l++) items.push({ cat: 1, local: true, key: 'hire' + l, n: `Ansett ${LEVELS[l].title.toLowerCase()}`, d: `Fart ×${LEVELS[l].speed}${l >= 2 ? ` · +${Math.round((specialistSpeed(l,'brems')-1)*100)} % fart på bremser, feilsøking, registerreim, lakk og elbil · ${Math.round((1-skillQuality(l))*100)} % lavere risiko for slurv` : ''} · lønn ${kr(wage({name: '', lvl: l}))}/dag · totalt ca. ${kr(employmentCost(wage({name: '', lvl: l})))}/dag med arbeidsgiverkostnader`, cost: LEVELS[l].hire, ok: freeBay, why: 'Trenger ledig løftebukk' });
   items.push({ cat: 1, key: 'pauserom', n: '🛋️ Pauserom', d: 'Mekanikerne blir 25 % mindre slitne og henter seg inn dobbelt så fort når de er ledige', cost: 10000, ok: !u.pauserom, own: u.pauserom });
   items.push({ cat: 1, local: true, key: 'advisor', n: 'Servicerådgiver', d: `Kjører inn biler automatisk · lønn ${Math.round(ADVISOR_WAGE * wm)} kr/dag · totalt ca. ${kr(employmentCost(Math.round(ADVISOR_WAGE * wm)))}/dag med arbeidsgiverkostnader`, cost: 10000, ok: !L.advisor, own: L.advisor });
   for (const k of STAFF_KEYS) { const s = STAFF[k]; items.push({ cat: 2, key: 'staff:' + k, n: `${s.icon} ${s.n}`, d: `${s.d} · lønn ${Math.round(s.wage * wm)} kr/dag · totalt ca. ${kr(employmentCost(Math.round(s.wage * wm)))}/dag med arbeidsgiverkostnader`, cost: s.hire, ok: !S.staff[k], own: !!S.staff[k] }); }
@@ -56,7 +57,7 @@ export function shopItems(): ShopItem[] {
     { cat: 4, key: 'hotel', n: 'Dekkhotell', d: `+120 kr fast per dag (nivå ${u.hotel}/5)`, cost: Math.round(5000 * Math.pow(1.8, u.hotel)), ok: u.hotel < 5 },
     { cat: 4, key: 'lade', n: 'Hurtiglader for kunder', d: `+180 kr fast per dag (nivå ${u.lade}/3)`, cost: Math.round(12000 * Math.pow(1.7, u.lade)), ok: u.lade < 3 },
     { cat: 4, key: 'proff', n: 'Proff-senter (delesalg)', d: 'Selger deler til bedrifter: 250–550 kr per dag', cost: 35000, ok: !u.proff && u.lager, own: u.proff, why: 'Krever eget delelager' },
-    { cat: 4, key: 'firma', n: 'Firmabilavtale', d: '+600 kr fast per dag og flere firmabiler – men 400 kr bot hvis en firmabil gir opp', cost: 25000, ok: !u.firma, own: u.firma },
+    { cat: 4, key: 'firma', n: 'Firmabilavtale', d: '+600 kr fast per dag og firmabiler på steder med minst tre bukker – 400 kr bot hvis en firmabil gir opp', cost: 25000, ok: !u.firma && S.locs.some(acceptsFleet), own: u.firma, why: 'Krever et lokalverksted (3 bukker)' },
     { cat: 4, key: 'bruktbil', n: 'Bruktbilhall', d: 'Selger bruktbiler jevnlig (krever bruktbilselger). Noen blir reklamert.', cost: 100000, ok: !u.bruktbil, own: u.bruktbil },
     { cat: 4, key: 'ad', n: 'Radioreklame', d: `${S.staff.marked ? '50' : '30'} % flere kunder resten av dagen`, cost: 1500, ok: !u.ad, own: u.ad },
     { cat: 3, key: 'valet', n: '🚚 Henting og levering', d: 'Vi henter og leverer bilen: +12 % pris og 10 % mer tålmodige kunder', cost: 60000, ok: !u.valet, own: u.valet },
@@ -70,7 +71,7 @@ export function shopItems(): ShopItem[] {
     { cat: 5, key: 'dekkrobot', n: '🦾 Dekkskiftrobot', d: '+200 poeng fartsbonus på dekkskift (avtakende samlet effekt)', cost: 90000, ok: !u.dekkrobot, own: u.dekkrobot, ...req(u.hotel >= 1 || u.dekkrobot, 'Krever dekkhotell') },
     { cat: 5, key: 'vaskrobot', n: '🫧 Vaskerobot', d: 'Vask gir 130 kr per bil i stedet for 60', cost: 70000, ok: !u.vaskrobot, own: u.vaskrobot, ...req(u.vask || u.vaskrobot, 'Krever vaskehall') },
     { cat: 5, key: 'skole', n: '🎓 Opplæringssenter', d: 'Kurs 50 % billigere, og lærlinger blir fagarbeidere av seg selv etter 15 biler', cost: 50000, ok: !u.skole, own: u.skole },
-    { cat: 5, key: 'app', n: '📱 Kundeapp', d: 'Flere VIP-kunder og mer omdømme per fornøyd kunde', cost: 65000, ok: !u.app, own: u.app, ...req(u.booking >= 1 || u.app, 'Krever digital timebestilling') },
+    { cat: 5, key: 'app', n: '📱 Kundeapp', d: 'Flere VIP-kunder fra nivå 5 og mer omdømme per fornøyd kunde', cost: 65000, ok: !u.app, own: u.app, ...req(u.booking >= 1 || u.app, 'Krever digital timebestilling') },
     { cat: 5, key: 'sol', n: '☀️ Solcelleanlegg', d: '+300 kr/dag i strømsalg, og strømbrudd stopper ikke verkstedet', cost: 120000, ok: !u.sol, own: u.sol },
 
     // 🏆 Prestisje
@@ -88,7 +89,8 @@ export function shopItems(): ShopItem[] {
 
   // 📍 Ekspansjon: kjøp nye steder og egne lokaler
   const next = LOCS[S.locs.length];
-  if (next && next.price) items.push({ cat: 8, key: 'loc', n: `🏗️ Kjøp verksted på ${next.name}`, d: `Nytt sted med én løftebukk og en lærling · husleie ${kr(next.rent || 0)}/dag, i tillegg til lønn og øvrig drift`, cost: next.price, ok: true });
+  const newest = S.locs[S.locs.length - 1];
+  if (next && next.price) items.push({ cat: 8, key: 'loc', n: `🏗️ Kjøp verksted på ${next.name}`, d: `Nytt sted med én løftebukk og en lærling · husleie ${kr(next.rent || 0)}/dag, i tillegg til lønn og øvrig drift`, cost: next.price, ok: newest.bays.length >= MAX_BAYS, why: `Krever storverksted på ${newest.name} (${newest.bays.length}/${MAX_BAYS} bukker)` });
   else items.push({ cat: 8, key: 'loc', n: '🏗️ Alle lokasjoner er åpnet', d: 'Du eier hele kjeden!', cost: 0, ok: false, own: true });
   if (S.hard) items.push({ cat: 8, key: 'ownHQ', n: '🔑 Kjøp hovedlokalet', d: 'Slipp gradvis hovedleie på inntil 1 500 kr/dag. Eiendomsdrift: 600 kr/dag før prisstigning', cost: 300000, ok: !u.ownHQ, own: u.ownHQ });
   S.locs.slice(1).forEach((Lc, i) => {
@@ -116,7 +118,11 @@ export function buy(key: string): void {
 
   const L = cur();
   if (key.startsWith('own:')) { S.up.owned[key.slice(4)] = true; toast(`🔑 Lokalene på ${key.slice(4)} er nå dine. Ingen mer husleie der!`, 'good'); }
-  else if (key === 'lift') L.bays.push({ mech: null, car: null });
+  else if (key === 'lift') {
+    L.bays.push({ mech: null, car: null });
+    const level = WORKSHOP_LEVELS[L.bays.length - 1];
+    toast(`${level.name} · ${level.benefit}`, 'good');
+  }
   else if (key === 'advisor') L.advisor = true;
   else if (key === 'queue') L.queueUp++;
   else if (key.startsWith('staff:')) {

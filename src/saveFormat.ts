@@ -1,12 +1,15 @@
 // Samme filformat på disk og i nettleseren. Innhold fra en fil er ikke betrodd.
-import { DAY_LEN, FLAG_KEYS, JOB_KEYS, LEVEL_KEYS, LOCS, MAX_BAYS, PRICE_MAX, PRICE_MIN, STAFF_KEYS } from './data';
+import { DAY_LEN, FLAG_KEYS, JOB_KEYS, LEVEL_KEYS, LEVELS, liftCost, LOCS, MAX_BAYS, MAX_CHAIN_BAYS, PRICE_MAX, PRICE_MIN, STAFF_KEYS } from './data';
 import type { Car, State } from './types';
 
 export const MAX_FILE_SIZE = 2 * 1024 * 1024;
-export const FORMAT = 3;
+export const FORMAT = 4;
+const OLD_MAX_BAYS = 10;
+export const REFUND = 'Tilbakebetaling for ekstra bukker og bemanning';
 export const GAME_ID = 'garasjekongen';
 export const isGameSave = (data: { version?: unknown; game?: unknown }) =>
-  data.version === FORMAT && (data.game === GAME_ID || data.game === 'verkstedsjef');
+  (data.version === FORMAT && data.game === GAME_ID) ||
+  (data.version === 3 && (data.game === GAME_ID || data.game === 'verkstedsjef'));
 
 export function encode(state: State, savedAt = Date.now()): string {
   return JSON.stringify({ ...state, game: GAME_ID, version: FORMAT, savedAt });
@@ -42,7 +45,7 @@ export function parseData(raw: string) {
   return data;
 }
 
-function checkState(s: State): void {
+function checkState(s: State, legacy: boolean): void {
   check(count(s.day) && s.day > 0 && amount(s.time) && s.time <= DAY_LEN + 1);
   check(Number.isFinite(s.money) && amount(s.debt) && amount(s.life) && amount(s.rep) && s.rep <= 5);
   check(count(s.served) && count(s.longLvl) && Number.isFinite(s.saleT) && Number.isFinite(s.ev));
@@ -101,7 +104,11 @@ function checkState(s: State): void {
     check(typeof loc.advisor === 'boolean' && (loc.nextCar === undefined || count(loc.nextCar)));
     check(label(loc.name) && amount(loc.spawn) && count(loc.queueUp) && loc.queueUp <= 7);
     check(Array.isArray(loc.queue) && loc.queue.length <= 6 + loc.queueUp * 2);
-    check(Array.isArray(loc.bays) && loc.bays.length > 0 && loc.bays.length <= MAX_BAYS);
+    check(Array.isArray(loc.bays) && loc.bays.length > 0 && loc.bays.length <= (legacy ? OLD_MAX_BAYS : MAX_BAYS));
+    if (loc.transfers !== undefined) {
+      check(!legacy && Array.isArray(loc.transfers) && loc.transfers.length <= OLD_MAX_BAYS - MAX_BAYS);
+      loc.transfers.forEach(car);
+    }
     check(loc.back === undefined || Array.isArray(loc.back));
     for (const b of loc.bays) {
       check(mode(b.mode) && [b.rest,b.sick,b.wear,b.maintenance].every(v => v === undefined || amount(v)));
@@ -117,12 +124,40 @@ function checkState(s: State): void {
   }
 }
 
+// Migrer etter validering, før en eventuell import bekreftes. Gamle jobber
+// beholder fremdriften, også når den ordinære kundekøen allerede er full.
+function migrateBays(s: State) {
+  let refund = 0;
+  for (const L of s.locs) {
+    if (L.bays.length <= MAX_BAYS) continue;
+    const ranked = [...L.bays].sort((a, b) =>
+      (b.mech?.lvl ?? 0) - (a.mech?.lvl ?? 0) || Number(!!b.car) - Number(!!a.car));
+    const removed = ranked.slice(MAX_BAYS);
+    L.bays = L.bays.filter(b => !removed.includes(b));
+    removed.forEach((b, i) => {
+      refund += liftCost(MAX_BAYS + i) + (b.mech ? LEVELS[b.mech.lvl].hire : 0);
+      if (b.car) (L.transfers ??= []).push(b.car);
+    });
+  }
+  if (refund) {
+    s.money += refund;
+    s.led.fin[REFUND] = refund;
+  }
+  for (const m of s.missions) {
+    if (m.long && !m.done && (m.type === 'bays' || m.type === 'mester') && m.target > MAX_CHAIN_BAYS) {
+      m.target = MAX_CHAIN_BAYS;
+      m.text = m.type === 'bays' ? `Ha ${m.target} løftebukker totalt` : `Ha ${m.target} mestere samtidig`;
+    }
+  }
+}
+
 export function decode(data: ReturnType<typeof parseData>): State {
   check(data.version === 2 || isGameSave(data));
   check(data.ended === undefined);
   const { game, version, savedAt, ...state } = data;
   check(savedAt === undefined || count(savedAt));
-  checkState(state as State);
+  checkState(state as State, version < FORMAT);
+  if (version < FORMAT) migrateBays(state as State);
   return state as State;
 }
 

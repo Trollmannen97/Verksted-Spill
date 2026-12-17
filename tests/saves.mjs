@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SAVE_KEY, LEGACY_SAVE_KEY } from '../src/data.ts';
+import { liftCost, PREVIOUS_SAVE_KEY, SAVE_KEY, LEGACY_SAVE_KEY } from '../src/data.ts';
 import { encode, importSave, MAX_FILE_SIZE } from '../src/saveFormat.ts';
 import { S, allowWrites, clearSave, fresh, hasChanges, load, nextId, replaceSave, save,
   savedAt, saveStatus, setState } from '../src/state.ts';
@@ -39,6 +39,7 @@ assert.equal(JSON.parse(encode(S)).game, 'garasjekongen');
 
 // Existing saves and exported files from before the name change must still load.
 const previous = JSON.stringify({ ...S, game: 'verkstedsjef', version: 3, savedAt: 100 });
+storage.delete(SAVE_KEY);
 storage.set('verkstedsjef-v3', previous);
 assert.deepEqual(load(), S);
 assert.deepEqual(importSave(previous), S);
@@ -102,4 +103,28 @@ assert.equal(replaceSave(S), true);
 assert.equal(clearSave(), true);
 assert.equal(load(), null, 'never revive the older game after bankruptcy');
 assert.equal(saveStatus, 'ok');
+// A full queue must not displace any of the ten ongoing jobs.
+const large = fresh();
+const car = id => ({ ...loc.queue[0], id, progress: 1 });
+large.locs[0].queue = Array.from({ length: 6 }, (_, i) => car(i + 1));
+large.locs[0].bays = Array.from({ length: 10 }, (_, i) => ({
+  mech: { name: 'Jon', lvl: i === 9 ? 3 : 1 }, car: car(100 + i)
+}));
+assert.throws(() => importSave(encode(large)));
+const previousLarge = JSON.stringify({ ...large, version: 3, game: 'garasjekongen' });
+storage.delete(SAVE_KEY);
+storage.set(PREVIOUS_SAVE_KEY, previousLarge);
+setState(load());
+const converted = S.locs[0];
+assert.equal(converted.bays.length, 6);
+assert.ok(converted.bays.some(b => b.mech.lvl === 3));
+assert.equal(converted.queue.length, 6);
+assert.equal(converted.transfers.length, 4);
+assert.equal(new Set([...converted.bays.map(b => b.car), ...converted.transfers].map(c => c.id)).size, 10);
+const expected = large.money + [6,7,8,9].reduce((sum, i) => sum + liftCost(i) + 1000, 0);
+assert.equal(S.money, expected);
+assert.equal(save(), true);
+assert.equal(load().money, expected);
+assert.equal(storage.get(PREVIOUS_SAVE_KEY), previousLarge);
+
 console.log('Bestått lagringstester for migrering, fanebytte, lagringsfeil, import og konkurs.');

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { fresh, setState, S, load, save } from '../src/state.ts';
 import { prepareOpening, chooseCar, spawnCar, assign, tick, maintain, setWorkMode, staffNight, train, upgradeSpeed, answerAsk, answerFault } from '../src/game.ts';
-import { available, CUSTOMERS, warrantyRisk } from '../src/workshop.ts';
+import { offersJob, available, CUSTOMERS, warrantyRisk } from '../src/workshop.ts';
 import { acceptChance, bookDayEnd, dayForecast, partsRate, wage, wagesStaff, employmentCost } from '../src/economy.ts';
 import { averageRevenue, growthStage, operatingRevenue } from '../src/growth.ts';
 import { dayReport } from '../src/report.ts';
@@ -17,6 +17,33 @@ Math.random = () => 0.99;
 function reset() { setState(fresh()); S.hard = true; S.hist = [{day:0,inc:60000,exp:0,tax:0,net:60000,cash:0}]; S.ev = 1e6; S.locs[0].spawn = 1e6; }
 function step(seconds) { for (let t = 0; t < seconds; t += 0.25) tick(0.25); }
 try {
+  reset();
+  S.money = 2000000;
+  const site = S.locs[0];
+  const unlocked = key => shopItems().find(item => item.key === key).ok;
+  assert.equal(spawnCar('service', false).customer, 'private');
+  buy('lift');
+  assert.equal(spawnCar('service', false).customer, 'business');
+  assert.equal(unlocked('firma'), false);
+  buy('lift');
+  assert.equal(unlocked('firma'), true);
+  assert.equal(offersJob(site, 'reim', S.up), false);
+  buy('lift');
+  assert.equal(offersJob(site, 'reim', S.up), true);
+  assert.equal(spawnCar('service', true).vip, false);
+  buy('lift');
+  assert.equal(spawnCar('service', true).vip, true);
+  assert.equal(unlocked('loc'), false);
+  buy('lift');
+  const beforeSeventh = S.money;
+  buy('lift');
+  assert.equal(S.money, beforeSeventh);
+  assert.equal(site.bays.length, 6);
+  assert.equal(unlocked('loc'), true);
+  buy('loc');
+  assert.equal(offersJob(S.locs[1], 'reim', S.up), false);
+  assert.equal(unlocked('loc'), false);
+
   // Real opening, reserving and cancelling the next job, and resuming mid-repair.
   setState(fresh()); prepareOpening(); prepareOpening();
   const opening = S.locs[0];
@@ -73,7 +100,7 @@ try {
   reset(); S.money = 0; S.locs[0].bays[0].wear = 90; maintain(0); assert.equal(S.locs[0].bays[0].maintenance, undefined);
 
   // Customer properties affect generated cars and quote acceptance.
-  reset(); const business = spawnCar('service', false);
+  reset(); S.money = 2000; buy('lift'); const business = spawnCar('service', false);
   assert.equal(business.customer, 'business');
   assert.equal(business.maxP, (22 + 0.99 * 8) * 0.7 * CUSTOMERS.business.patience);
   assert.ok(acceptChance({...business, customer:'private'}) > acceptChance(business));
@@ -149,7 +176,7 @@ try {
   assert.equal(growthStage(),stage,'cash, debt and intraday revenue cannot alter wage rates');
   S.hist=[record(33000)];S.led.inc={Verksted:10000};
   const middle=dayForecast();bookDayEnd();assert.equal(S.money,middle.cash);assert.equal(S.led.tax,middle.tax);
-  assert.equal(S.led.exp['Husleie storverksted'],750);
+  assert.equal(S.led.exp['Husleie hovedverksted'],750);
   save();setState(load());assert.equal(growthStage(),0.5,'growth survives reload');
 
   // Settlement stores operating revenue, excluding one-off rewards, for the next day.
@@ -230,7 +257,12 @@ try {
     assert.equal(S.led.tax, forecast.tax);
     assert.equal(dayReport().length >= 6, true);
   }
-  reset(); S.money = 199999; step(1); assert.equal(S.locs.length, 1, 'no automatic location');
+  reset(); S.money = 200000; buy('loc');
+  assert.equal(S.locs.length,1,'cash alone must not unlock expansion');
+  assert.equal(S.money,200000);
+  for (let i = 1; i < 6; i++) buy('lift');
+  assert.equal(S.locs[0].bays.length,6);
+  S.money = 199999; step(1); assert.equal(S.locs.length, 1, 'no automatic location');
   assert.deepEqual(LOCS.slice(1).map(L=>L.price),[200000,400000,700000,1000000]);
   buy('loc'); assert.equal(S.locs.length,1,'cannot expand without enough cash'); assert.equal(S.money,199999);
   S.money=200000;assert.equal(shopItems().find(i => i.key === 'loc').cost, 200000);
@@ -245,7 +277,7 @@ try {
 
   reset();S.day=14;S.up.ownHQ=true;
   const propertyForecast=dayForecast();bookDayEnd();assert.equal(S.money,propertyForecast.cash);
-  assert.equal(S.led.exp['Husleie storverksted'],undefined);
+  assert.equal(S.led.exp['Husleie hovedverksted'],undefined);
   assert.equal(S.led.exp['Eiendomsdrift og kommunale avgifter'],Math.round(600*1.13));
   assert.equal(S.led.exp['Renhold og sikkerhet'],Math.round(500*1.13));
   assert.equal(S.led.exp['HMS, kontroll og sertifisering'],Math.round(750*1.13));

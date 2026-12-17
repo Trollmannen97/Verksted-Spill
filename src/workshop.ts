@@ -1,6 +1,15 @@
 // Regler for kundetyper, arbeidskvalitet og utstyr.
-import type { JobKey } from './data';
-import type { Bay, Car, CustomerKind, WorkMode } from './types';
+import { JOBS, type JobKey, type Upgrades } from './data';
+import type { Bay, Car, CustomerKind, Loc, WorkMode } from './types';
+
+export const acceptsBusinesses = (L: Loc) => L.bays.length >= 2;
+export const acceptsFleet = (L: Loc) => L.bays.length >= 3;
+export const acceptsVIP = (L: Loc) => L.bays.length >= 5;
+export function offersJob(L: Loc, job: JobKey, upgrades: Upgrades): boolean {
+  const need = JOBS[job].need;
+  if (job === 'reim') return L.bays.length >= 4;
+  return !need || upgrades[need];
+}
 
 export const CUSTOMERS: Record<CustomerKind, { label: string; patience: number; pay: number; acceptance: number; reputation: number }> = {
   private: { label: '👤 Privatkunde', patience: 1.1, pay: 1, acceptance: 0, reputation: 1 },
@@ -26,7 +35,7 @@ export function warrantyRisk(c: Car, fatigue: number, level = 1): number {
 
 /** Erfaring gir ekstra kapasitet på krevende reparasjoner, også under garantijobber. */
 export function specialistSpeed(level: number, job?: JobKey): number {
-  if (!job || !['brems', 'feil', 'lakk', 'elbil'].includes(job)) return 1;
+  if (!job || !['brems', 'feil', 'lakk', 'elbil', 'reim'].includes(job)) return 1;
   return level >= 3 ? 1.3 : level === 2 ? 1.1 : 1;
 }
 export const skillQuality = (level: number): number => level >= 3 ? 0.35 : level === 2 ? 0.65 : 1;

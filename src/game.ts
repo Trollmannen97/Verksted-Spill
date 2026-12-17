@@ -9,7 +9,7 @@ import { S, cur, equity, markDirty, nextId, qMax, where } from './state';
 import type { Ask, Bay, Car, Fault, Loc, Mech } from './types';
 import { floatAt, log, toast } from './ui';
 import { $, kr, pick, rnd } from './util';
-import { available, customer, MAINTENANCE_COST, MAINTENANCE_TIME, MODES, wear, workMode, warrantyRisk, specialistSpeed } from './workshop';
+import { acceptsBusinesses, acceptsFleet, acceptsVIP, offersJob, available, customer, MAINTENANCE_COST, MAINTENANCE_TIME, MODES, wear, workMode, warrantyRisk, specialistSpeed } from './workshop';
 import type { CustomerKind, WorkMode } from './types';
 import { growthStage } from './growth';
 
@@ -19,17 +19,18 @@ export function spawnCar(forceJob: JobKey | null, vip: boolean, L: Loc = cur()):
   const pool: JobKey[] = [];
   for (const k of JOB_KEYS) {
     const j = JOBS[k];
-    if (j.need && !S.up[j.need]) continue;
+    if (!offersJob(L, k, S.up)) continue;
     const w = (k === 'dekk' && (S.rush || S.fx.snow > 0)) ? j.w * 4 : j.w;
     for (let i = 0; i < w; i++) pool.push(k);
   }
   const key = forceJob || pick(pool), j = JOBS[key];
-  if (!vip && S.up.app && Math.random() < 0.06) vip = true;
+  // Bare ordinære ankomster kan tilfeldig bli VIP, aldri startbilene eller snøværstilbudet.
+  vip = acceptsVIP(L) && (vip || (!forceJob && Math.random() < (S.up.app ? 0.10 : 0.04)));
   let patience = (22 + S.up.coffee * 8 + rnd(0, 8)) * (1 + 0.15 * S.up.booking) * (S.up.valet ? 1.1 : 1) * (S.up.showroom ? 1.2 : 1);
   if (vip) patience *= 0.6;
   patience *= 1 - 0.3 * growthStage();
-  const fleet = !vip && S.up.firma && Math.random() < 0.25;
-  const customerKind: CustomerKind = fleet ? 'business' : pick(['private', 'private', 'private', 'taxi', 'business'] as const);
+  const fleet = !vip && acceptsFleet(L) && S.up.firma && Math.random() < 0.25;
+  const customerKind: CustomerKind = vip || !acceptsBusinesses(L) ? 'private' : fleet ? 'business' : pick(['private', 'private', 'private', 'taxi', 'business'] as const);
   const car: Car = {
     customer: customerKind,
     id: nextId(), job: key, emoji: vip ? '🚘' : pick(CARS), hue: vip ? 0 : Math.floor(rnd(0, 360)),
@@ -277,6 +278,15 @@ function tickLoc(L: Loc, dt: number): void {
     if (!c.ask && c.progress >= c.work) finishCar(L, b, idx, c, b.mech);
   });
 
+  if (L.transfers?.length) {
+    for (const b of L.bays) {
+      if (!canWork(b)) continue;
+      b.car = L.transfers.shift()!;
+      markDirty();
+      if (!L.transfers.length) { delete L.transfers; break; }
+    }
+  }
+
   if (L.nextCar !== undefined) {
     const index = L.queue.findIndex(c => c.id === L.nextCar);
     const bay = L.bays.find(canWork);
@@ -417,7 +427,7 @@ function finishCar(L: Loc, b: Bay, idx: number, c: Car, m: Mech): void {
 // ---------- kundeønsker ----------
 function askExtra(L: Loc, c: Car): void {
   c.asked = true;
-  const keys = JOB_KEYS.filter(k => { const n = JOBS[k].need; return k !== c.job && k !== 'lakk' && k !== 'dekk' && (!n || S.up[n]); });
+  const keys = JOB_KEYS.filter(k => k !== c.job && k !== 'lakk' && k !== 'dekk' && offersJob(L, k, S.up));
   if (!keys.length) return;
   const k = pick(keys), j = JOBS[k];
   const ask: Ask = { job: k, work: j.work * rnd(0.5, 0.8) * EXTRA_WORK_FACTOR, pay: rnd(...j.pay) * 0.8 * EXTRA_PAY_FACTOR, t: 10, line: pick(ASK_LINES).replace('{j}', j.name.toLowerCase()) };

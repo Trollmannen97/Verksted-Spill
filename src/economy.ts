@@ -59,7 +59,7 @@ export const wagesStaff = (): number =>
 
 export function rents(): [string, number][] {
   const r: [string, number][] = [];
-  if (growthStage() > 0 && !S.up.ownHQ) r.push(['storverksted', 1500 * growthStage()]);
+  if (growthStage() > 0 && !S.up.ownHQ) r.push(['hovedverksted', 1500 * growthStage()]);
   S.locs.slice(1).forEach((L, i) => { if (!S.up.owned[L.name]) r.push([L.name, LOCS[i + 1].rent || 0]); });
   return r.map(([n, a]) => [n, Math.round(a * inflation())]);
 }

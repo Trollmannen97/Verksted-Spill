@@ -1,5 +1,5 @@
 import { setSpeed } from './input';
-import { encode, importSave, MAX_FILE_SIZE } from './saveFormat';
+import { encode, importSave, MAX_FILE_SIZE, REFUND } from './saveFormat';
 import { S, replaceSave, save, savedAt, saveStatus, setState } from './state';
 import { hideModal, log, showModal } from './ui';
 import { $, kr } from './util';
@@ -63,6 +63,7 @@ export function openSaves() {
       if (!input.isConnected || !input.closest('dialog[open]')) return;
       showModal(`<h3>Importer spill?</h3>
         <p>Dag ${candidate.day} · ${kr(candidate.money)} i kassa · ${candidate.served} ${candidate.served === 1 ? 'bil' : 'biler'} fikset</p>
+        ${candidate.led.fin[REFUND] ? `<p>Maks seks bukker per verksted. Kassa inkluderer ${kr(candidate.led.fin[REFUND])} i refusjon for ekstra bukker og bemanning. Påbegynte jobber fortsetter når en bukk blir ledig.</p>` : ''}
         <p>Dette erstatter spillet og den lokale lagringen. Du kan eksportere en kopi først.</p>
         <button id="cancelImport" class="btn alt">Avbryt</button>
         <button id="export" class="btn alt">Eksporter nåværende spill</button>
